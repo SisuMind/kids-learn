@@ -245,7 +245,7 @@ Profile {
 | --- | --- | --- | --- |
 | Peter Rabbit 1 - Little Fox | `PLTYeDakuqA39prNuchJBq9knaWEV6Kh1C` | 43 | Little Fox |
 | 零基础学绘画 Learn To Draw | `PLb1L0h-_2X6cEBXs4wquVyesHsS2VRMfz` | 7 | 画画的李瘦瘦 |
-| 西瓜宝宝学画画 | `PLt43g5oYwawf_Qvof5GqNZBLW0InWkWqx` | 见 `src/data/courses.json`（由同步任务维护，目标 201 集） | CutieMelon 西瓜宝宝 |
+| 西瓜宝宝学画画 | `PLt43g5oYwawf_Qvof5GqNZBLW0InWkWqx` | 201 | CutieMelon 西瓜宝宝 |
 
 剧集数据来源：YouTube 播放列表 RSS 只返回前 15 集，因此逐集 ID 通过 Invidious 播放列表接口与 YouTube 页面 `ytInitialData` 解析获取（`scripts/sync-playlist.mjs`）。
 
@@ -268,6 +268,7 @@ npm run preview -- --port 4173 --host 127.0.0.1
 - 触发：GitHub → Actions → **Sync course playlist** → Run workflow，填 `course_id` / `playlist_id` / `limit`。
 - 行为：在云端抓取播放列表逐集数据 → 写回 `src/data/courses.json` → 若有变化则提交推送（`contents: write`），推送后自动触发部署。
 - 常见失败：公开 Invidious 实例不可用时自动改用 YouTube 页面解析；两者都失败则任务报错、不提交。
+- **注意**：同步任务用 `GITHUB_TOKEN` 推送，GitHub 不会因此触发新的工作流。同步完成后需要手动运行一次 `Deploy to GitHub Pages`（Actions → Run workflow），或由本地再推一次提交，线上才会更新。
 
 ### 8.3 部署链路
 
@@ -309,4 +310,5 @@ npm run preview -- --port 4173 --host 127.0.0.1
 | v0.1.0 | 2026-12-26 | 初版 MVP：今日任务、视频库、官方 iframe 播放、知识点小测、星星账本、宠物投喂、成长画像、多孩子档案与家长 PIN、共享/私密目录分离、GitHub Actions 部署 | `fd689d2` |
 | v0.2.0 | 2026-12-26 | 加入 4 个英语/画画 YouTube 播放列表课程：新增 `playlistId` 与连播、封面缩略图、「画画」分类与 12 道配套题；单测增至 12 项 | `167f040` |
 | v0.2.1 | 2026-12-27 | 新增 `README.md` 仓库说明（功能、快速开始、共享/私密目录、部署、隐私版权与限制），并同步本文档文件清单 | `f7d1df5` |
+| v0.3.1 | 2026-12-27 | 同步西瓜宝宝课程至前 201 集（`courses.json` 由同步任务更新） | `4284327` |
 | v0.3.0 | 2026-12-27 | 课程化改造：新增 `courses.json`（3 门课程，Peter Rabbit 43 集 / 零基础学绘画 7 集 / 西瓜宝宝首批 15 集），移除旧示例课程；顺序解锁与「下一集」；孩子端移除全部源站外链、播放器不再传 `list=`、播完自动接管；家长中心改为课程管理；新增播放列表同步脚本与 workflow | `546a269` |
