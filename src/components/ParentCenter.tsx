@@ -45,7 +45,6 @@ export function ParentCenter() {
   const [newPin, setNewPin] = useState('');
   const [pinMsg, setPinMsg] = useState('');
   const [newCollectionTitle, setNewCollectionTitle] = useState('');
-  const [selectedCol, setSelectedCol] = useState<string>(catalog.collections[0]?.id ?? '');
   const fileRef = useRef<HTMLInputElement>(null);
 
   if (!unlocked) {
@@ -124,16 +123,13 @@ export function ParentCenter() {
     const col: Collection = { id: `c-${Date.now().toString(36)}`, title, categoryId, videoIds: [] };
     updateCatalog({ ...base, collections: [...base.collections, col] });
     setNewCollectionTitle('');
-    setSelectedCol(col.id);
   }
 
-  function toggleInCollection(videoId: string) {
+  function toggleSequential(courseId: string) {
     const base = state.catalogOverride ?? defaultCatalog;
-    const collections = base.collections.map((c) => {
-      if (c.id !== selectedCol) return c;
-      const has = c.videoIds.includes(videoId);
-      return { ...c, videoIds: has ? c.videoIds.filter((id) => id !== videoId) : [...c.videoIds, videoId] };
-    });
+    const collections = base.collections.map((c) =>
+      c.id === courseId ? { ...c, sequential: c.sequential === false } : c,
+    );
     updateCatalog({ ...base, collections });
   }
 
@@ -156,7 +152,7 @@ export function ParentCenter() {
         </div>
         <p className="muted small">导入时可选「仅本机私密」或「可共享」：私密视频只留在当前浏览器；可共享视频需导出 <code>catalog.json</code> 并提交到仓库，才会同步给所有设备。</p>
         <div className="chip-row">
-          {([['import', '导入视频'], ['profiles', '孩子与任务'], ['collections', '合集管理'], ['backup', '备份与安全']] as const).map(([key, label]) => (
+          {([['import', '导入视频'], ['profiles', '孩子与任务'], ['collections', '课程管理'], ['backup', '备份与安全']] as const).map(([key, label]) => (
             <button key={key} type="button" className={`chip ${tab === key ? 'active' : ''}`} onClick={() => setTab(key)}>{label}</button>
           ))}
         </div>
@@ -273,34 +269,36 @@ export function ParentCenter() {
 
       {tab === 'collections' && (
         <section className="card">
-          <h2><Icon name="book" /> 合集管理</h2>
+          <h2><Icon name="book" /> 课程管理</h2>
+          <p className="muted small">课程默认顺序解锁；孩子端不显示任何源站链接。家长可在这里查看播放列表来源，或临时关闭顺序解锁。</p>
+          <div className="course-admin-list">
+            {catalog.collections.map((c) => (
+              <div key={c.id} className="course-admin-row">
+                <div>
+                  <b>{c.title}</b>
+                  <span className="muted small"> · {c.videoIds.length} 集</span>
+                  {c.description && <p className="muted small">{c.description}</p>}
+                </div>
+                <div className="row gap wrap">
+                  <label className="check-inline">
+                    <input type="checkbox" checked={c.sequential !== false} onChange={() => toggleSequential(c.id)} />
+                    <span>顺序解锁</span>
+                  </label>
+                  {c.playlistId && (
+                    <a className="btn tiny outline" href={`https://www.youtube.com/playlist?list=${c.playlistId}`} target="_blank" rel="noopener noreferrer">
+                      播放列表 ↗
+                    </a>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
           <div className="row gap wrap">
-            <label className="field compact"><span>选择合集</span>
-              <select value={selectedCol} onChange={(e) => setSelectedCol(e.target.value)}>
-                {catalog.collections.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
-              </select>
-            </label>
             <label className="field compact"><span>新建合集</span><input value={newCollectionTitle} onChange={(e) => setNewCollectionTitle(e.target.value)} placeholder="例如：芬兰语颜色" /></label>
             <button type="button" className="btn primary" disabled={!newCollectionTitle.trim()} onClick={addCollection}><Icon name="plus" /> 新建</button>
           </div>
-          <div className="collection-checklist">
-            {catalog.videos.map((v) => {
-              const col = catalog.collections.find((c) => c.id === selectedCol);
-              const included = Boolean(col?.videoIds.includes(v.id));
-              return (
-                <label key={v.id} className="check-row">
-                  <input type="checkbox" checked={included} onChange={() => toggleInCollection(v.id)} />
-                  <span>{v.title}</span>
-                  <small className="muted">{v.visibility === 'private' ? '仅本机私密' : v.provider}</small>
-                </label>
-              );
-            })}
-          </div>
           <h3 className="subhead">知识点题库</h3>
-          <p className="muted small">当前为演示题库。正式上线时建议把题库写成 <code>data/catalog.json</code> 随仓库发布，或后续在家长中心增加可视化出题表单。</p>
-          <ul className="quiz-outline">
-            {catalog.videos.map((v) => <li key={v.id}><b>{v.title}</b> · {v.quiz.length} 道题</li>)}
-          </ul>
+          <p className="muted small">题库在 <code>src/data/courses.json</code> 与 <code>src/data/defaultCatalog.ts</code> 中维护；课程暂无题目时，孩子看完视频得 1 颗星。</p>
         </section>
       )}
 

@@ -3,6 +3,9 @@ import { defaultCatalog } from '../src/data/defaultCatalog';
 import { parseVideoUrl } from '../src/lib/urlParser';
 import {
   availableStars,
+  courseProgress,
+  isUnlocked,
+  nextEpisode,
   chooseDailyTasks,
   completeWatch,
   createProfile,
@@ -17,6 +20,15 @@ import {
 
 const D = '2026-12-26';
 const video = defaultCatalog.videos[0]!;
+const quizVideo = {
+  ...video,
+  id: 'v-quiz-fixture',
+  quiz: [
+    { id: 'q1', type: 'single' as const, prompt: '1+1=?', options: ['2', '3'], answerIndex: 0 },
+    { id: 'q2', type: 'boolean' as const, prompt: '天空是蓝的', options: ['对', '错'], answerIndex: 0 },
+    { id: 'q3', type: 'single' as const, prompt: '猫会喵', options: ['对', '错'], answerIndex: 0 },
+  ],
+};
 
 describe('parseVideoUrl', () => {
   it('parses YouTube watch, short, embed and nocookie links', () => {
@@ -71,20 +83,20 @@ describe('stars and anti-farming', () => {
 
   it('awards quiz bonus only on improvement, max 3 stars per video', () => {
     let p = completeWatch(createProfile('测试', 'fox', D), video, D).profile;
-    const allWrong = Array(video.quiz.length).fill(99);
-    const r1 = settleQuiz(p, video, allWrong, D)!;
+    const allWrong = Array(quizVideo.quiz.length).fill(99);
+    const r1 = settleQuiz(p, quizVideo, allWrong, D)!;
     expect(r1.result.score).toBe(0);
     expect(r1.result.awardedStars).toBe(0);
-    expect(r1.profile.wrongQueue.length).toBe(video.quiz.length);
+    expect(r1.profile.wrongQueue.length).toBe(quizVideo.quiz.length);
 
-    const allRight = video.quiz.map((q) => q.answerIndex);
-    const r2 = settleQuiz(r1.profile, video, allRight, D)!;
+    const allRight = quizVideo.quiz.map((q) => q.answerIndex);
+    const r2 = settleQuiz(r1.profile, quizVideo, allRight, D)!;
     expect(r2.result.score).toBe(100);
     expect(r2.result.awardedStars).toBe(2);
     expect(availableStars(r2.profile)).toBe(3);
     expect(r2.profile.wrongQueue.length).toBe(0);
 
-    const again = settleQuiz(r2.profile, video, allRight, D)!;
+    const again = settleQuiz(r2.profile, quizVideo, allRight, D)!;
     expect(again.result.awardedStars).toBe(0);
     expect(availableStars(again.profile)).toBe(3);
   });
@@ -92,9 +104,9 @@ describe('stars and anti-farming', () => {
   it('respects daily star cap', () => {
     let p = createProfile('测试', 'fox', D);
     p = { ...p, settings: { ...p.settings, dailyStarCap: 1 } };
-    const w = completeWatch(p, video, D);
+    const w = completeWatch(p, quizVideo, D);
     expect(w.awardedStars).toBe(1);
-    const q = settleQuiz(w.profile, video, video.quiz.map((x) => x.answerIndex), D)!;
+    const q = settleQuiz(w.profile, quizVideo, quizVideo.quiz.map((x) => x.answerIndex), D)!;
     expect(q.result.awardedStars).toBe(0);
     expect(availableStars(q.profile)).toBe(1);
   });
@@ -136,30 +148,55 @@ describe('pet and growth', () => {
   });
 
   it('keeps private videos out of the shared catalog export', () => {
+    const courseId = defaultCatalog.collections[0]!.id;
     const withPrivate = {
       ...defaultCatalog,
-      videos: [...defaultCatalog.videos, { ...video, id: 'v-secret', visibility: 'private' as const, collectionIds: ['greetings'] }],
-      collections: defaultCatalog.collections.map((c) => c.id === 'greetings' ? { ...c, videoIds: [...c.videoIds, 'v-secret'] } : c),
+      videos: [...defaultCatalog.videos, { ...video, id: 'v-secret', visibility: 'private' as const, collectionIds: [courseId] }],
+      collections: defaultCatalog.collections.map((c) => c.id === courseId ? { ...c, videoIds: [...c.videoIds, 'v-secret'] } : c),
     };
     const shared = sharedCatalog(withPrivate);
     expect(shared.videos.some((v) => v.id === 'v-secret')).toBe(false);
-    expect(shared.collections.find((c) => c.id === 'greetings')?.videoIds).not.toContain('v-secret');
+    expect(shared.collections.find((c) => c.id === courseId)?.videoIds).not.toContain('v-secret');
     expect(shared.videos.length).toBe(defaultCatalog.videos.length);
   });
 
-  it('keeps catalog collections and quizzes internally consistent', () => {
+  it('keeps catalog collections consistent and courses sequential', () => {
     const ids = new Set(defaultCatalog.videos.map((v) => v.id));
     const catIds = new Set(defaultCatalog.categories.map((c) => c.id));
     for (const v of defaultCatalog.videos) {
       expect(catIds.has(v.categoryId)).toBe(true);
-      expect(v.quiz.length).toBeGreaterThan(0);
       for (const cId of v.collectionIds) {
         expect(defaultCatalog.collections.some((c) => c.id === cId)).toBe(true);
       }
     }
     for (const c of defaultCatalog.collections) {
+      expect(c.sequential).toBe(true);
       for (const id of c.videoIds) expect(ids.has(id)).toBe(true);
     }
-    expect(defaultCatalog.videos.filter((v) => v.playlistId).length).toBe(4);
+    const sizes = defaultCatalog.collections.map((c) => c.videoIds.length);
+    expect(sizes[0]).toBe(43);
+    expect(sizes[1]).toBe(7);
+    expect(sizes[2]).toBeGreaterThanOrEqual(15);
+    expect(defaultCatalog.collections.every((c) => Boolean(c.playlistId))).toBe(true);
+    expect(defaultCatalog.videos.some((v) => v.playlistId)).toBe(false);
+  });
+
+  it('unlocks sequential episodes one at a time', () => {
+    const course = defaultCatalog.collections[0]!;
+    const first = defaultCatalog.videos.find((v) => v.id === course.videoIds[0])!;
+    const second = defaultCatalog.videos.find((v) => v.id === course.videoIds[1])!;
+    const profile = createProfile('测试', 'fox', D);
+    expect(isUnlocked(profile, defaultCatalog, first)).toBe(true);
+    expect(isUnlocked(profile, defaultCatalog, second)).toBe(false);
+    expect(courseProgress(profile, course)).toEqual({ completed: 0, total: course.videoIds.length });
+
+    const afterFirst = completeWatch(profile, first, D).profile;
+    expect(isUnlocked(afterFirst, defaultCatalog, second)).toBe(true);
+    expect(nextEpisode(defaultCatalog, first)?.id).toBe(second.id);
+    expect(courseProgress(afterFirst, course).completed).toBe(1);
+
+    const tasks = chooseDailyTasks(afterFirst, defaultCatalog, D);
+    expect(tasks.watch).toContain(second.id);
+    expect(tasks.watch).not.toContain(course.videoIds[2]);
   });
 });

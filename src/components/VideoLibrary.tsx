@@ -1,103 +1,108 @@
 import { useMemo, useState } from 'react';
 import { useApp } from '../state/AppContext';
 import type { VideoItem } from '../types';
+import { courseProgress, isCompleted, isUnlocked } from '../lib/engine';
 import { Icon } from './Icons';
 
 interface VideoLibraryProps {
   onOpenVideo: (video: VideoItem) => void;
 }
 
+const PAGE_SIZE = 24;
+
 export function VideoLibrary({ onOpenVideo }: VideoLibraryProps) {
   const { catalog, profile } = useApp();
   const [categoryId, setCategoryId] = useState<string>('all');
-  const [collectionId, setCollectionId] = useState<string>('all');
-  const [query, setQuery] = useState('');
+  const courses = useMemo(
+    () => catalog.collections.filter((c) => categoryId === 'all' || c.categoryId === categoryId),
+    [catalog.collections, categoryId],
+  );
+  const [courseId, setCourseId] = useState<string>(courses[0]?.id ?? '');
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
-  const visible = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return catalog.videos.filter((v) => {
-      if (categoryId !== 'all' && v.categoryId !== categoryId) return false;
-      if (collectionId !== 'all' && !v.collectionIds.includes(collectionId)) return false;
-      if (q && !v.title.toLowerCase().includes(q)) return false;
-      return true;
-    });
-  }, [catalog.videos, categoryId, collectionId, query]);
+  const course = catalog.collections.find((c) => c.id === courseId) ?? courses[0];
+  const episodes = useMemo(() => {
+    if (!course) return [];
+    return course.videoIds
+      .map((id) => catalog.videos.find((v) => v.id === id))
+      .filter((v): v is VideoItem => Boolean(v));
+  }, [course, catalog.videos]);
 
   return (
     <div className="page-stack">
       <section className="card">
-        <div className="section-head"><h2><Icon name="library" /> 视频库</h2></div>
-        <label className="search-wrap">
-          <span className="sr-only">搜索视频标题</span>
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="搜索视频名字…"
-          />
-        </label>
+        <div className="section-head"><h2><Icon name="library" /> 我的课程</h2></div>
+        <p className="muted small">每门课按顺序解锁：看完当前这一集，下一集才会打开。</p>
         <div className="chip-row" role="group" aria-label="按分类筛选">
-          <button type="button" className={`chip ${categoryId === 'all' ? 'active' : ''}`} onClick={() => { setCategoryId('all'); setCollectionId('all'); }}>全部</button>
+          <button type="button" className={`chip ${categoryId === 'all' ? 'active' : ''}`} onClick={() => { setCategoryId('all'); setVisibleCount(PAGE_SIZE); }}>全部</button>
           {catalog.categories.map((c) => (
-            <button key={c.id} type="button" className={`chip ${categoryId === c.id ? 'active' : ''}`} onClick={() => { setCategoryId(c.id); setCollectionId('all'); }}>
+            <button key={c.id} type="button" className={`chip ${categoryId === c.id ? 'active' : ''}`} onClick={() => { setCategoryId(c.id); setVisibleCount(PAGE_SIZE); }}>
               <Icon name={c.icon} size={16} /> {c.name}
             </button>
           ))}
         </div>
-      </section>
-
-      <section className="card">
-        <h2><Icon name="book" /> 合集</h2>
         <div className="collection-row">
-          <button type="button" className={`collection-card ${collectionId === 'all' ? 'active' : ''}`} onClick={() => setCollectionId('all')}>
-            <b>全部视频</b><span className="muted small">{catalog.videos.length} 个</span>
-          </button>
-          {catalog.collections
-            .filter((c) => categoryId === 'all' || c.categoryId === categoryId)
-            .map((c) => (
-              <button key={c.id} type="button" className={`collection-card ${collectionId === c.id ? 'active' : ''}`} onClick={() => setCollectionId(c.id)}>
+          {courses.map((c) => {
+            const progress = courseProgress(profile, c);
+            const pct = progress.total ? Math.round((progress.completed / progress.total) * 100) : 0;
+            return (
+              <button key={c.id} type="button" className={`collection-card ${course?.id === c.id ? 'active' : ''}`} onClick={() => { setCourseId(c.id); setVisibleCount(PAGE_SIZE); }}>
                 <b>{c.title}</b>
-                <span className="muted small">{c.videoIds.length} 个{c.description ? ` · ${c.description}` : ''}</span>
+                <span className="muted small">{progress.completed} / {progress.total} 集</span>
+                <div className="bar"><i style={{ width: `${pct}%` }} /></div>
               </button>
-            ))}
+            );
+          })}
         </div>
       </section>
 
       <section className="card">
-        <div className="section-head"><h2>选一个开始看</h2><span className="pill">{visible.length} 个视频</span></div>
-        {visible.length === 0 ? (
-          <p className="muted">这个分类还没有视频。请家长在「家长中心」粘贴链接添加。</p>
-        ) : (
-          <div className="video-grid">
-            {visible.map((v) => {
-              const cat = catalog.categories.find((c) => c.id === v.categoryId);
-              const watched = Boolean(profile.videos[v.id]);
-              return (
-                <button key={v.id} type="button" className="video-card" onClick={() => onOpenVideo(v)}>
-                  <div className="video-thumb">
-                    {v.provider === 'youtube' && (
-                      <img
-                        src={`https://i.ytimg.com/vi/${encodeURIComponent(v.videoId)}/hqdefault.jpg`}
-                        alt=""
-                        width="480"
-                        height="360"
-                        loading="lazy"
-                        onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                      />
-                    )}
-                    <span className="thumb-play"><Icon name="play" size={28} /></span>
-                    <span className="thumb-platform">{v.playlistId ? '完整合集' : v.provider === 'youtube' ? 'YouTube' : v.provider === 'bilibili' ? 'B 站' : 'MP4'}</span>
-                  </div>
-                  <div className="video-meta">
-                    <span className="pill soft">{cat?.name ?? '学习'}</span>
-                    {v.playlistId && <span className="pill">合集课程</span>}
-                    {watched && <span className="pill done-pill"><Icon name="check" size={13} /> 看过</span>}
-                  </div>
-                  <h3>{v.title}</h3>
-                  <p className="muted small">{v.quiz.length > 0 ? `${v.quiz.length} 道知识点题` : '暂无小测'}{v.note ? ` · ${v.note}` : ''}</p>
-                </button>
-              );
-            })}
+        <div className="section-head">
+          <h2>{course?.title ?? '课程'}</h2>
+          {course && <span className="pill">{courseProgress(profile, course).completed} / {course.videoIds.length}</span>}
+        </div>
+        {course?.description && <p className="muted small">{course.description}</p>}
+        <div className="video-grid">
+          {episodes.slice(0, visibleCount).map((v) => {
+            const done = isCompleted(profile, v.id);
+            const unlocked = isUnlocked(profile, catalog, v);
+            return (
+              <button
+                key={v.id}
+                type="button"
+                className={`video-card ${done ? 'done' : ''} ${unlocked ? '' : 'locked'}`}
+                disabled={!unlocked}
+                onClick={() => onOpenVideo(v)}
+                aria-label={unlocked ? v.title : `${v.title}（看完前面的集后解锁）`}
+              >
+                <div className="video-thumb">
+                  {v.provider === 'youtube' && (
+                    <img
+                      src={`https://i.ytimg.com/vi/${encodeURIComponent(v.videoId)}/hqdefault.jpg`}
+                      alt=""
+                      width="480"
+                      height="360"
+                      loading="lazy"
+                      onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                    />
+                  )}
+                  <span className="thumb-play"><Icon name={unlocked ? 'play' : 'lock'} size={24} /></span>
+                  {v.episode && <span className="thumb-platform">第 {v.episode} 集</span>}
+                </div>
+                <div className="video-meta">
+                  {done && <span className="pill done-pill"><Icon name="check" size={13} /> 学过</span>}
+                  {!unlocked && <span className="pill">未解锁</span>}
+                </div>
+                <h3>{v.title}</h3>
+              </button>
+            );
+          })}
+        </div>
+        {episodes.length > visibleCount && (
+          <div className="row gap end">
+            <button type="button" className="btn outline" onClick={() => setVisibleCount((n) => n + PAGE_SIZE)}>
+              再看更多集数（还剩 {episodes.length - visibleCount}）
+            </button>
           </div>
         )}
       </section>

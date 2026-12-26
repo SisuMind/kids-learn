@@ -23,6 +23,8 @@ export interface VideoItem {
   visibility?: 'shared' | 'private';
   /** YouTube playlist ID: plays the full course starting from videoId. */
   playlistId?: string;
+  /** 1-based episode number inside a sequential course. */
+  episode?: number;
   quiz: QuizQuestion[];
 }
 
@@ -37,7 +39,12 @@ export interface Collection {
   title: string;
   description?: string;
   categoryId?: string;
+  /** Ordered episode ids. Sequential courses unlock them one by one. */
   videoIds: string[];
+  /** Source playlist for reference only; the kid player never exposes it. */
+  playlistId?: string;
+  /** When true, episodes unlock in order and the player offers 下一集. */
+  sequential?: boolean;
 }
 
 export interface ShopItem {

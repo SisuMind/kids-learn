@@ -1,6 +1,7 @@
 import type {
   AppState,
   Catalog,
+  Collection,
   DailyRecord,
   DailyTasks,
   PetState,
@@ -95,15 +96,59 @@ export function createInitialState(): AppState {
   };
 }
 
+export function courseOf(catalog: Catalog, video: VideoItem): Collection | undefined {
+  return catalog.collections.find((c) => c.videoIds.includes(video.id));
+}
+
+export function isCompleted(profile: Profile, videoId: string): boolean {
+  return Boolean(profile.videos[videoId]);
+}
+
+/**
+ * Sequential courses unlock one episode at a time: completed episodes stay
+ * replayable, plus the first episode that is not finished yet.
+ */
+export function isUnlocked(profile: Profile, catalog: Catalog, video: VideoItem): boolean {
+  const course = courseOf(catalog, video);
+  if (!course?.sequential) return true;
+  const idx = course.videoIds.indexOf(video.id);
+  if (idx < 0) return true;
+  const firstUnfinished = course.videoIds.findIndex((id) => !isCompleted(profile, id));
+  const boundary = firstUnfinished === -1 ? course.videoIds.length - 1 : firstUnfinished;
+  return idx <= boundary;
+}
+
+export function nextEpisode(catalog: Catalog, video: VideoItem): VideoItem | undefined {
+  const course = courseOf(catalog, video);
+  if (!course) return undefined;
+  const nextId = course.videoIds[course.videoIds.indexOf(video.id) + 1];
+  return nextId ? catalog.videos.find((v) => v.id === nextId) : undefined;
+}
+
+export function courseProgress(profile: Profile, course: Collection): { completed: number; total: number } {
+  return { completed: course.videoIds.filter((id) => isCompleted(profile, id)).length, total: course.videoIds.length };
+}
+
 /** Deterministic daily recommendation. No randomness so refresh never changes today's tasks. */
 export function chooseDailyTasks(profile: Profile, catalog: Catalog, date: string): DailyTasks {
+  const watchedToday = new Set(getDay(profile, date).watchedVideoIds);
+
+  // Sequential courses first: one next-unlocked episode per course, in catalog order.
+  const perCourse: VideoItem[] = [];
+  for (const col of catalog.collections) {
+    if (!col.sequential) continue;
+    const nextId = col.videoIds.find((id) => !isCompleted(profile, id) && !watchedToday.has(id));
+    const next = nextId ? catalog.videos.find((v) => v.id === nextId) : undefined;
+    if (next) perCourse.push(next);
+  }
+
   const ordered: VideoItem[] = [];
   const seen = new Set<string>();
   for (const col of catalog.collections) {
     for (const id of col.videoIds) {
       const v = catalog.videos.find((item) => item.id === id);
-      if (v && !seen.has(id)) {
-        seen.add(id);
+      if (v && !seen.has(v.id)) {
+        seen.add(v.id);
         ordered.push(v);
       }
     }
@@ -115,10 +160,9 @@ export function chooseDailyTasks(profile: Profile, catalog: Catalog, date: strin
     }
   }
 
-  const watchedToday = new Set(getDay(profile, date).watchedVideoIds);
-  const candidates = ordered
+  const fallback = ordered
     .map((video, index) => ({ video, index }))
-    .filter(({ video }) => !watchedToday.has(video.id))
+    .filter(({ video }) => !watchedToday.has(video.id) && isUnlocked(profile, catalog, video))
     .sort((a, b) => {
       const ta = profile.videos[a.video.id]?.times ?? 0;
       const tb = profile.videos[b.video.id]?.times ?? 0;
@@ -128,7 +172,12 @@ export function chooseDailyTasks(profile: Profile, catalog: Catalog, date: strin
     .map(({ video }) => video);
 
   const videoCount = Math.max(1, Math.min(5, Math.round(profile.settings.videosPerDay)));
-  const watch = candidates.slice(0, videoCount).map((v) => v.id);
+  const chosen: VideoItem[] = [];
+  for (const v of [...perCourse, ...fallback]) {
+    if (chosen.length >= videoCount) break;
+    if (!chosen.some((c) => c.id === v.id)) chosen.push(v);
+  }
+  const watch = chosen.map((v) => v.id);
   const quizCount = Math.max(0, Math.min(watch.length, Math.round(profile.settings.quizPerDay)));
   const quiz = watch
     .filter((id) => (catalog.videos.find((v) => v.id === id)?.quiz.length ?? 0) > 0)

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { AppProvider, useApp } from './state/AppContext';
-import { availableStars, completeWatch, settleQuiz } from './lib/engine';
+import { availableStars, completeWatch, isUnlocked, nextEpisode, settleQuiz } from './lib/engine';
 import type { QuizResult, VideoItem } from './types';
 import { Icon } from './components/Icons';
 import { KidHome } from './components/KidHome';
@@ -39,6 +39,7 @@ function Shell() {
   }
 
   function openVideo(video: VideoItem) {
+    if (!isUnlocked(profile, catalog, video)) return;
     setFocus({ kind: 'video', videoId: video.id });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
@@ -104,9 +105,14 @@ function Shell() {
             watched={Boolean(day?.watchedVideoIds.includes(focusVideo.id))}
             hasQuiz={focusVideo.quiz.length > 0}
             quizDone={Boolean(day?.quizVideoIds.includes(focusVideo.id))}
+            nextEpisode={nextEpisode(catalog, focusVideo)}
             onBack={() => setFocus(null)}
             onWatched={() => handleWatch(focusVideo)}
             onQuiz={() => openQuiz(focusVideo)}
+            onNext={() => {
+              const next = nextEpisode(catalog, focusVideo);
+              if (next) openVideo(next);
+            }}
           />
         ) : focusVideo && focus?.kind === 'quiz' ? (
           <QuizView

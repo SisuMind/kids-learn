@@ -3,7 +3,7 @@
 > 本文档是项目的**设计真相源**，与代码一同版本管理。
 > **维护约定**：后续每次修改功能、数据模型、界面规则、内容目录或部署配置时，必须同步更新本文档对应章节，并在文末「变更记录」追加一条记录。文档版本与站点版本保持同步。
 >
-> 当前版本：`v0.2.1`（2026-12-27） ｜ 线上地址：<https://sisumind.org/kids-learn/> ｜ 仓库：<https://github.com/SisuMind/kids-learn> ｜ 许可：MIT
+> 当前版本：`v0.3.0`（2026-12-27） ｜ 线上地址：<https://sisumind.org/kids-learn/> ｜ 仓库：<https://github.com/SisuMind/kids-learn> ｜ 许可：MIT
 
 ---
 
@@ -38,7 +38,14 @@
 家长查看后调整下周任务与目录
 ```
 
-### 1.4 设计原则
+### 1.4 顺序学习与不跳源站（v0.3.0 强化）
+
+- **课程顺序解锁**：每门课是一个有序剧集列表（`Collection.sequential = true`）。孩子只能看「已完成集 + 第一个未完成集」，其余显示为未解锁；看完当前集后播放器给出「下一集」。
+- **不提供源站入口**：孩子端（今日 / 视频库 / 播放器 / 小测 / 宠物 / 成长）不出现任何 `youtube.com` / `bilibili.com` 链接，也不传 `list=`（避免播放列表面板跳集）。
+- **播完即接管**：播放器使用 YouTube IFrame API 监听 `ENDED`，一旦结束立即用站内覆盖层遮住播放器，避免 YouTube 结束页的推荐视频把孩子带离站点；脚本被拦截时退化为普通 iframe，仅失去自动接管。
+- **无法完全消除的部分**：播放器右下角 YouTube 水印仍是可点击外链（官方播放器限制）。要彻底阻止访问，请在家用路由器 / DNS 屏蔽 `youtube.com`（保留 `youtube-nocookie.com` 与视频流域名），并在 YouTube 侧开启家长控制。
+
+### 1.5 设计原则
 
 1. **儿童友好**：大点击区（按钮 ≥44px）、少字多图、宠物不会生病或死亡、无倒计时压力与惩罚、尊重 `prefers-reduced-motion`。
 2. **诚实反馈**：跨域 iframe 无法可靠获知真实观看进度，采用「15 秒最短停留 + 自评完成 + 小测」组合，界面明确标注「我看完了」，不宣称精确观看时长。
@@ -60,7 +67,7 @@ GitHub Pages 仅提供静态托管，没有服务端、数据库或鉴权，因�
 关键约束与对策：
 
 - **免费 GitHub Pages 必须从公开仓库发布**，即使付费私有仓库，站点静态产物本身也可下载。因此「私密视频」不能打包进站点，只能在家长中心本机导入；`.gitignore` 已拦截 `catalog.json`、`private-catalog*.json`、`kids-learn-backup-*.json`、`data/private/`。
-- **嵌入失败是常态风险**：UP 主关闭嵌入、年龄限制、地区限制、网络不通都可能导致空白播放器。播放器始终提供「在源站打开」降级入口与说明。
+- **嵌入失败是常态风险**：UP 主关闭嵌入、年龄限制、地区限制、网络不通都可能导致空白播放器。v0.3.0 起孩子端**不再提供源站外链**，改为提示「告诉家长换一集」；家长可在「家长中心 → 课程管理」打开播放列表。
 - **YouTube error 153**：官方要求嵌入方提供 HTTP Referer，iframe 必须使用 `referrerPolicy="strict-origin-when-cross-origin"`（不可设 `no-referrer`）。B 站播放器使用 `referrerPolicy="no-referrer"` 且默认 `danmaku=0`。
 - **儿童平台合规**：面向儿童的 YouTube 嵌入需按 YouTube API 服务条款与开发者政策自行标识 Made for Kids；使用 nocookie 不等于免除全部合规义务。
 
@@ -86,7 +93,8 @@ GitHub Pages 仅提供静态托管，没有服务端、数据库或鉴权，因�
 | 文件 | 职责 |
 | --- | --- |
 | `src/types.ts` | 全部领域类型：`Catalog` / `VideoItem` / `QuizQuestion` / `Profile` / `AppState` 等 |
-| `src/data/defaultCatalog.ts` | **公开共享目录**：分类、合集、视频、播放列表、题库、商店；只允许放可公开内容 |
+| `src/data/courses.json` | **课程数据**：课程 id / 标题 / 分类 / 播放列表 ID / 有序剧集（videoId、标题、时长）；由 `scripts/sync-playlist.mjs` 维护 |
+| `src/data/defaultCatalog.ts` | 由 `courses.json` 生成合集与视频条目，并定义分类、商店；只允许放可公开内容 |
 | `src/lib/engine.ts` | 纯领域逻辑：每日任务、星星结算与防刷、宠物衰减与投喂、成长与勋章、PIN 哈希、`sharedCatalog()` |
 | `src/lib/urlParser.ts` | 严格白名单链接解析；生成 `embedUrl` 与 `sourceUrl`，透传 YouTube `list=` |
 | `src/lib/date.ts` | 本地日历日 `today()`、`addDays()`、`daysBetween()`、`recentDays()`、星期标签 |
@@ -94,16 +102,18 @@ GitHub Pages 仅提供静态托管，没有服务端、数据库或鉴权，因�
 | `src/state/AppContext.tsx` | 全局状态、按日宠物衰减、徽章自动记录、档案切换、PIN 校验 |
 | `src/App.tsx` | 应用外壳：顶栏、孩子切换、底部标签栏、视频/小测专注视图、Toast |
 | `src/components/KidHome.tsx` | 今日任务、推荐视频、小测入口、错题回访、宠物与成长摘要 |
-| `src/components/VideoLibrary.tsx` | 分类/合集筛选、搜索、视频卡（YouTube 封面缩略图 + 合集标记） |
-| `src/components/VideoPlayer.tsx` | 官方 iframe / `<video>` 播放、最短停留计时、自评完成、降级外链 |
+| `src/components/VideoLibrary.tsx` | 课程卡片（进度条）+ 剧集网格（顺序解锁、未解锁禁用、分页加载） |
+| `src/components/VideoPlayer.tsx` | 官方 iframe / `<video>` 播放、IFrame API 结束接管、最短停留计时、自评完成、下一集；无源站外链 |
 | `src/components/QuizView.tsx` | 逐题作答、朗读题目、即时反馈与解析、结算与星星展示 |
 | `src/components/PetView.tsx` | 宠物状态、阶段、商店兑换与投喂反馈 |
 | `src/components/GrowthView.tsx` | 成长统计、近 7 天柱图、分类掌握度、勋章墙、Canvas PNG 海报导出 |
-| `src/components/ParentCenter.tsx` | PIN 门禁、批量导入、多孩子与任务设置、合集管理、目录/备份导出导入 |
+| `src/components/ParentCenter.tsx` | PIN 门禁、批量导入、多孩子与任务设置、课程管理（顺序解锁开关 + 播放列表外链）、目录/备份导出导入 |
 | `src/components/Icons.tsx` / `PetArt.tsx` | 内联 SVG 图标集与宠物四阶段插画 |
 | `src/styles/app.css` | 设计 token、组件样式、≤820px 移动布局、`100dvh`、减少动效适配 |
 | `tests/engine.test.ts` | 12 项单测（链接解析、播放列表、计星防刷、宠物、成长、共享目录过滤、目录一致性） |
+| `scripts/sync-playlist.mjs` | 抓取播放列表逐集数据（Invidious 实例 → YouTube 页面解析兜底）并写回 `courses.json` |
 | `.github/workflows/deploy.yml` | CI 测试、构建与 Pages 部署 |
+| `.github/workflows/sync-courses.yml` | 手动触发同步课程剧集并提交（`workflow_dispatch`） |
 | `README.md` | 仓库首页说明：功能、快速开始、共享/私密目录、部署与隐私版权边界 |
 | `docs/DESIGN.md` | 本文档（设计真相源与维护约定） |
 
@@ -168,7 +178,8 @@ Profile {
 
 ### 5.1 每日任务（`chooseDailyTasks`）
 
-- **确定性**，不依赖随机数：按「合集展开顺序 → 其余视频」排序列，优先未看过（`times` 小者先），过滤当天已看视频，取 `videosPerDay` 个（默认 2，范围 1–5）。
+- **确定性**，不依赖随机数：先为每门顺序课程取「第一个未完成且当天未看」的剧集（按目录顺序轮转），不足时再从其他**已解锁**视频里按「合集展开顺序 → 其余视频」、优先未看过（`times` 小者先）补齐，取 `videosPerDay` 个（默认 2，范围 1–5）。
+- **顺序解锁**（`isUnlocked`）：课程内第 i 集可看 ⇔ i ≤ 第一个未完成集的位置；已完成的集可随时重看。家长可在「课程管理」关闭某门课的顺序解锁。
 - 小测任务从当天观看列表中选有题库的视频，数量 `min(quizPerDay, watch.length)`；小测按钮在看视频解锁前禁用。
 - 家长可配置每天视频数 1–4、小测 0–4、每日星星上限 6/9/12/18/24。
 
@@ -226,16 +237,17 @@ Profile {
 3. 在「合集管理」勾选归属视频；题库目前以代码形式维护在 `defaultCatalog.ts` 的 `quiz` 字段中，新增题目后务必跑 `npm test`（目录一致性用例会检查分类、合集与题库引用）。
 4. 上线前点开视频确认可嵌入；不可嵌入的资源保留「在源站打开」降级。
 
-### 7.3 当前公开目录（v0.2.0）
+### 7.3 当前公开目录（v0.3.0）
 
-5 个分类（英语 / 芬兰语 / 数学 / 科学 / 画画）、8 个合集、10 个视频（全部 `shared`）、6 件商店物品；其中 4 个带播放列表的课程：
+5 个分类、**3 门顺序课程**（全部 `shared`）、6 件商店物品；旧的示例视频与「英语合集 2」已按需求移除：
 
-| 合集 | 起点视频 ID | 播放列表 ID | 来源 |
+| 课程 | 播放列表 ID | 集数 | 来源 |
 | --- | --- | --- | --- |
-| 英语课程合集 1 · Peter Rabbit | `EQ-FAk23sEA` | `PLTYeDakuqA39prNuchJBq9knaWEV6Kh1C` | Little Fox |
-| 英语课程合集 2 · Puss in Boots | `0TDAA35xqj4` | `PLTYeDakuqA39d_pCF4aen-HUN1DJvxNnX` | Little Fox |
-| 画画课程合集 1 · 零基础入门 | `mXg-r_MYNDw` | `PLb1L0h-_2X6cEBXs4wquVyesHsS2VRMfz` | 画画的李瘦瘦 |
-| 画画课程合集 2 · 儿童简笔画 | `lBgWiQbNpwM` | `PLt43g5oYwawf_Qvof5GqNZBLW0InWkWqx` | CutieMelon 西瓜宝宝 |
+| Peter Rabbit 1 - Little Fox | `PLTYeDakuqA39prNuchJBq9knaWEV6Kh1C` | 43 | Little Fox |
+| 零基础学绘画 Learn To Draw | `PLb1L0h-_2X6cEBXs4wquVyesHsS2VRMfz` | 7 | 画画的李瘦瘦 |
+| 西瓜宝宝学画画 | `PLt43g5oYwawf_Qvof5GqNZBLW0InWkWqx` | 见 `src/data/courses.json`（由同步任务维护，目标 201 集） | CutieMelon 西瓜宝宝 |
+
+剧集数据来源：YouTube 播放列表 RSS 只返回前 15 集，因此逐集 ID 通过 Invidious 播放列表接口与 YouTube 页面 `ytInitialData` 解析获取（`scripts/sync-playlist.mjs`）。
 
 ---
 
@@ -251,14 +263,20 @@ npm run build     # tsc --noEmit && vite build → dist/
 npm run preview -- --port 4173 --host 127.0.0.1
 ```
 
-### 8.2 部署链路
+### 8.2 课程剧集同步（`sync-courses.yml`）
+
+- 触发：GitHub → Actions → **Sync course playlist** → Run workflow，填 `course_id` / `playlist_id` / `limit`。
+- 行为：在云端抓取播放列表逐集数据 → 写回 `src/data/courses.json` → 若有变化则提交推送（`contents: write`），推送后自动触发部署。
+- 常见失败：公开 Invidious 实例不可用时自动改用 YouTube 页面解析；两者都失败则任务报错、不提交。
+
+### 8.3 部署链路
 
 - 仓库 `SisuMind/kids-learn` 为公开仓库，MIT `LICENSE` 位于根目录；Pages Source = **GitHub Actions**，`build_type: workflow`，继承 `sisumind.org` 自定义域。
 - 推送 `main` 触发 `.github/workflows/deploy.yml`：checkout → Node 22 → `npm ci` → `npm test` → `npm run build` → upload artifact → deploy-pages。
 - 规范地址：`https://sisumind.org/kids-learn/`；`https://sisumind.github.io/kids-learn/` 会 301 到该地址。首次新建 Pages 时 HTTPS 证书需数分钟签发，期间可能仅 HTTP 200。
 - **本机推送注意**：HTTPS 代理常间歇 502，统一走 SSH：`git push git@github.com:SisuMind/kids-learn.git main`，随后 `git update-ref refs/remotes/origin/main HEAD` 同步跟踪引用；不要改 origin 配置。
 
-### 8.3 发布前检查清单
+### 8.4 发布前检查清单
 
 - [ ] `npm test` 与 `npm run build` 均通过
 - [ ] 共享目录内无 `private` 视频、无孩子数据、无密钥
@@ -276,6 +294,8 @@ npm run preview -- --port 4173 --host 127.0.0.1
 | 无后端与云同步 | 换设备靠 JSON 备份；若需多端自动同步需引入后端与账号（将脱离纯 Pages 架构） |
 | 家长 PIN 非加密 | 仅界面防误触；勿存敏感信息 |
 | 第三方嵌入不可控 | 受 UP 主、年龄/地区、网络影响；YouTube 儿童向网站需按政策自行标识 Made for Kids |
+| 无法彻底封闭 YouTube | 官方播放器水印仍是外链；建议路由器 / DNS 屏蔽 `youtube.com`（保留 `youtube-nocookie.com`），并启用 YouTube 家长控制 |
+| 剧集数据依赖第三方接口 | 同步任务依赖 Invidious 实例或 YouTube 页面结构，失效时需更新 `scripts/sync-playlist.mjs` |
 | 题库编辑 | 当前需在 `defaultCatalog.ts` 中维护；后续可在家长中心增加可视化出题表单 |
 | 播放进度 | 无法读取跨域 iframe 真实进度；当前为自评完成 + 最短停留 + 小测 |
 | 许可边界 | MIT 仅覆盖本项目源码；第三方视频、封面、标题版权归原权利人，仅通过官方嵌入引用 |
@@ -289,3 +309,4 @@ npm run preview -- --port 4173 --host 127.0.0.1
 | v0.1.0 | 2026-12-26 | 初版 MVP：今日任务、视频库、官方 iframe 播放、知识点小测、星星账本、宠物投喂、成长画像、多孩子档案与家长 PIN、共享/私密目录分离、GitHub Actions 部署 | `fd689d2` |
 | v0.2.0 | 2026-12-26 | 加入 4 个英语/画画 YouTube 播放列表课程：新增 `playlistId` 与连播、封面缩略图、「画画」分类与 12 道配套题；单测增至 12 项 | `167f040` |
 | v0.2.1 | 2026-12-27 | 新增 `README.md` 仓库说明（功能、快速开始、共享/私密目录、部署、隐私版权与限制），并同步本文档文件清单 | `f7d1df5` |
+| v0.3.0 | 2026-12-27 | 课程化改造：新增 `courses.json`（3 门课程，Peter Rabbit 43 集 / 零基础学绘画 7 集 / 西瓜宝宝首批 15 集），移除旧示例课程；顺序解锁与「下一集」；孩子端移除全部源站外链、播放器不再传 `list=`、播完自动接管；家长中心改为课程管理；新增播放列表同步脚本与 workflow | 待提交 |

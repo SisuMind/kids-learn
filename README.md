@@ -13,8 +13,9 @@
 | 模块 | 说明 |
 | --- | --- |
 | 今日任务 | 按目录顺序确定性推荐每天 1–4 个视频与 0–4 次小测，只呈现当天要做的事；可设每日星星上限 |
-| 视频库 | 按分类（英语 / 芬兰语 / 数学 / 科学 / 画画等）与合集筛选、搜索；YouTube 显示官方封面与「完整合集」标记 |
-| 站内播放 | 只用官方 iframe 嵌入（`youtube-nocookie.com` / `player.bilibili.com`）或本站 MP4；带 `&list=` 时从指定一集连播整个播放列表；无法嵌入时提供「在源站打开」降级 |
+| 课程 | 每门课是有序剧集列表，**按顺序解锁**：只能看已完成集与下一集，看完给出「下一集」按钮 |
+| 视频库 | 课程卡片显示进度，剧集网格按集序号排列，未解锁的集不可点击；按分类筛选，分页加载 |
+| 站内播放 | 只用官方 iframe 嵌入（`youtube-nocookie.com` / `player.bilibili.com`）或本站 MP4；**不传 `list=`、不显示任何源站链接**，播完自动用站内界面接管，避免结束页推荐视频把孩子带离站点 |
 | 知识点小测 | 每个视频可配 2–5 道选择 / 判断题，支持读题、解析与错题次日回访；按首次正确率补差发星 |
 | 星星与宠物 | 看完视频 +1★，小测全对最多再 +2★；同视频每天只计一次。星星可兑换清泉水、苹果片、小鱼干等投喂宠物；宠物按本地日历日变化，分四个阶段且不会死亡 |
 | 成长画像 | 学习天数、连续天数、累计星星、学科掌握度、近 7 天活动、10 枚勋章，可导出 PNG 成长海报 |
@@ -42,10 +43,11 @@ npm run preview -- --port 4173 --host 127.0.0.1
 
 ## 内容维护
 
-1. **导入链接**：家长中心 → 导入视频，每行一条 `链接 | 自定义标题`。支持 YouTube（`watch?v=`、`youtu.be`、`shorts`、`embed`，自动识别 `&list=PL...` 播放列表）、B 站完整 BV 链接（不支持 `b23.tv` 短链）以及本站 `media/*.mp4`。
-2. **组织课程**：选择分类、合集与共享范围；在「合集管理」勾选视频归属。
-3. **配置题库**：在 `src/data/defaultCatalog.ts` 的 `quiz` 字段中加入知识点题；`npm test` 会校验分类、合集与题库引用一致性。
-4. **发布**：推送 `main` 后由 GitHub Actions 自动测试、构建并部署。发布前请点开视频确认允许嵌入；示例视频的实际可用性取决于网络与 UP 主设置。
+1. **课程与剧集**：课程数据在 `src/data/courses.json`（课程 id、标题、分类、播放列表 ID、有序剧集）。当前内置三门课：Peter Rabbit 1 - Little Fox、零基础学绘画 Learn To Draw、西瓜宝宝学画画。
+2. **同步播放列表**：在 GitHub → Actions → **Sync course playlist** 手动运行，填 `course_id` / `playlist_id` / `limit`，云端会抓取逐集数据写回 `courses.json` 并提交；本地也可用 `node scripts/sync-playlist.mjs --course <id> --playlist <PL...> --limit 201`（需要能访问 YouTube）。
+3. **临时添加视频**：家长中心 → 导入视频，每行一条 `链接 | 自定义标题`，选择分类、合集与共享范围。
+4. **顺序解锁与题库**：「课程管理」可关闭某门课的顺序解锁；题库在 `src/data/defaultCatalog.ts` 的 `quiz` 字段维护，`npm test` 会校验分类、合集与剧集引用一致性。
+5. **发布**：推送 `main` 后由 GitHub Actions 自动测试、构建并部署。发布前请点开确认允许嵌入；视频实际可用性取决于网络与 UP 主设置。
 
 完整设计、数据模型、核心规则与发布检查清单见 **[docs/DESIGN.md](docs/DESIGN.md)**。每次修改功能或内容时请同步更新设计文档与变更记录。
 
@@ -55,7 +57,8 @@ Vite 6 + React 19 + TypeScript（strict）+ Vitest 3，纯前端静态站点，`
 
 ```text
 src/
-  data/defaultCatalog.ts    公开共享目录：分类 / 合集 / 视频 / 题库 / 商店
+  data/courses.json         课程与有序剧集（由同步脚本维护）
+  data/defaultCatalog.ts    由课程生成合集与视频条目，并定义分类 / 商店
   lib/engine.ts             纯领域逻辑：任务、计星防刷、宠物、成长、勋章、共享目录过滤
   lib/urlParser.ts          平台白名单链接解析与 embed / source URL 生成
   lib/date.ts               本地日历日工具
@@ -64,8 +67,10 @@ src/
   components/               今日 / 视频库 / 播放器 / 小测 / 宠物 / 成长 / 家长中心
   styles/app.css            设计 token、响应式与无障碍
 tests/engine.test.ts        领域逻辑回归
+scripts/sync-playlist.mjs   抓取播放列表逐集数据
 docs/DESIGN.md              设计真相源与维护约定
 .github/workflows/deploy.yml 测试 + 构建 + Pages 部署
+.github/workflows/sync-courses.yml 手动同步课程剧集并提交
 ```
 
 ## 部署
@@ -85,6 +90,8 @@ docs/DESIGN.md              设计真相源与维护约定
 - 无云同步，换设备靠「全部进度备份」JSON。
 - 跨域 iframe 无法读取真实观看进度，完成判定为「最短停留 + 自评完成 + 小测」。
 - 视频能否嵌入受 UP 主权限、年龄/地区限制与网络环境影响。
+- 官方播放器右下角的 YouTube 水印仍是外链，无法从站内移除；若要彻底阻止孩子访问 YouTube，请在路由器 / DNS 屏蔽 `youtube.com`（保留 `youtube-nocookie.com`）并开启 YouTube 家长控制。
+- 课程剧集数据依赖 Invidious 实例或 YouTube 页面结构，同步脚本失效时需更新。
 - 题库当前在 `defaultCatalog.ts` 中维护，尚未提供家长端可视化出题表单。
 
 ## 许可

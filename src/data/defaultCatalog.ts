@@ -1,339 +1,60 @@
-import type { Catalog } from '../types';
+import type { Catalog, Collection, VideoItem } from '../types';
+import coursesJson from './courses.json';
 
 // 公开共享目录：随仓库发布，所有人可见。
 // 标记 visibility: 'private' 的视频只在家长浏览器本地保存，不会进入导出的共享目录或仓库。
+// 课程（合集）默认顺序解锁：孩子只能从当前进度继续，不能跳集。
+interface CourseSeed {
+  id: string;
+  title: string;
+  categoryId: string;
+  description?: string;
+  provider: string;
+  playlistId?: string;
+  episodes: Array<{ videoId: string; title: string; durationSec?: number }>;
+}
+
+const courses = coursesJson as CourseSeed[];
+
+const episodeId = (courseId: string, index: number) =>
+  `${courseId}-ep${String(index).padStart(3, '0')}`;
+
+const collections: Collection[] = courses.map((c) => ({
+  id: c.id,
+  title: c.title,
+  description: c.description,
+  categoryId: c.categoryId,
+  playlistId: c.playlistId,
+  sequential: true,
+  videoIds: c.episodes.map((_, i) => episodeId(c.id, i + 1)),
+}));
+
+const videos: VideoItem[] = courses.flatMap((c) =>
+  c.episodes.map((ep, i) => ({
+    id: episodeId(c.id, i + 1),
+    provider: c.provider === 'bilibili' ? ('bilibili' as const) : c.provider === 'mp4' ? ('mp4' as const) : ('youtube' as const),
+    videoId: ep.videoId,
+    title: `${String(i + 1).padStart(2, '0')} · ${ep.title}`,
+    categoryId: c.categoryId,
+    collectionIds: [c.id],
+    visibility: 'shared' as const,
+    episode: i + 1,
+    durationSec: ep.durationSec,
+    quiz: [],
+  })),
+);
+
 export const defaultCatalog: Catalog = {
-  version: 1,
+  version: 2,
   categories: [
     { id: 'english', name: '英语', icon: 'globe' },
+    { id: 'drawing', name: '画画', icon: 'palette' },
     { id: 'finnish', name: '芬兰语', icon: 'book' },
     { id: 'math', name: '数学', icon: 'math' },
     { id: 'science', name: '科学', icon: 'flask' },
-    { id: 'drawing', name: '画画', icon: 'palette' },
   ],
-  collections: [
-    {
-      id: 'greetings',
-      title: '打招呼 · Hello!',
-      description: '跟着儿歌学会问好、介绍自己',
-      categoryId: 'english',
-      videoIds: ['v-hello-finny', 'v-hello-noodle'],
-    },
-    {
-      id: 'songs',
-      title: '儿歌里的英语',
-      description: '边唱边认识动物、身体和动作',
-      categoryId: 'english',
-      videoIds: ['v-ducks', 'v-farm'],
-    },
-    {
-      id: 'phonics',
-      title: '自然拼读入门',
-      description: 'B 站精选拼读启蒙合集',
-      categoryId: 'english',
-      videoIds: ['v-phonics-1', 'v-singsing'],
-    },
-    {
-      id: 'finnish-start',
-      title: '芬兰语启蒙（待添加）',
-      description: '在家长中心粘贴芬兰语教学视频即可开始',
-      categoryId: 'finnish',
-      videoIds: [],
-    },
-    {
-      id: 'english-course-1',
-      title: '英语课程合集 1 · Peter Rabbit',
-      description: 'Little Fox 英语故事，点击可从本集起连续播放整个播放列表',
-      categoryId: 'english',
-      videoIds: ['v-course-en-1'],
-    },
-    {
-      id: 'english-course-2',
-      title: '英语课程合集 2 · Puss in Boots',
-      description: 'Little Fox 童话故事，点击可从本集起连续播放整个播放列表',
-      categoryId: 'english',
-      videoIds: ['v-course-en-2'],
-    },
-    {
-      id: 'drawing-course-1',
-      title: '画画课程合集 1 · 零基础入门',
-      description: '画画的李瘦瘦，从第一步开始学绘画',
-      categoryId: 'drawing',
-      videoIds: ['v-course-draw-1'],
-    },
-    {
-      id: 'drawing-course-2',
-      title: '画画课程合集 2 · 儿童简笔画',
-      description: '西瓜宝宝学画画，边画边学英语',
-      categoryId: 'drawing',
-      videoIds: ['v-course-draw-2'],
-    },
-  ],
-  videos: [
-    {
-      id: 'v-hello-finny',
-      provider: 'youtube',
-      videoId: '0kMUybkY3oc',
-      title: "What's Your Name? · Finny The Shark",
-      categoryId: 'english',
-      collectionIds: ['greetings'],
-      visibility: 'shared',
-      durationSec: 150,
-      note: '示例视频 · 问候与自我介绍',
-      quiz: [
-        {
-          id: 'q-hf-1',
-          type: 'single',
-          prompt: 'Finny 在歌里问了什么？',
-          options: ["What's your name?", 'How old are you?', 'Where are you?'],
-          answerIndex: 0,
-          explanation: "What's your name? 是「你叫什么名字？」",
-        },
-        {
-          id: 'q-hf-2',
-          type: 'boolean',
-          prompt: '歌里唱到了 Hello 吗？',
-          options: ['对', '错'],
-          answerIndex: 0,
-        },
-        {
-          id: 'q-hf-3',
-          type: 'single',
-          prompt: '别人说 Nice to meet you，是在表达什么？',
-          options: ['很高兴认识你', '我饿了', '再见'],
-          answerIndex: 0,
-        },
-      ],
-    },
-    {
-      id: 'v-hello-noodle',
-      provider: 'youtube',
-      videoId: 'zMdq9jSaNLg',
-      title: "What's Your Name? · Noodle & Pals",
-      categoryId: 'english',
-      collectionIds: ['greetings'],
-      visibility: 'shared',
-      durationSec: 120,
-      note: '示例视频 · 跟着玩偶开口说名字',
-      quiz: [
-        {
-          id: 'q-hn-1',
-          type: 'single',
-          prompt: 'Noodle 介绍自己时说了什么？',
-          options: ['My name is Noodle.', 'I am a cat.', 'Good night.'],
-          answerIndex: 0,
-        },
-        {
-          id: 'q-hn-2',
-          type: 'boolean',
-          prompt: '歌里有 Lets be friends（我们做朋友吧）吗？',
-          options: ['对', '错'],
-          answerIndex: 0,
-        },
-      ],
-    },
-    {
-      id: 'v-ducks',
-      provider: 'youtube',
-      videoId: 'LrAtBtQnvCE',
-      title: 'Five Little Ducks · 五只小鸭子',
-      categoryId: 'english',
-      collectionIds: ['songs'],
-      visibility: 'shared',
-      durationSec: 300,
-      note: '示例视频 · 数数与动物',
-      quiz: [
-        {
-          id: 'q-dk-1',
-          type: 'single',
-          prompt: '歌里一开始有几只小鸭子？',
-          options: ['5', '3', '10'],
-          answerIndex: 0,
-        },
-        {
-          id: 'q-dk-2',
-          type: 'single',
-          prompt: 'duck 是什么动物？',
-          options: ['鸭子', '小狗', '小猫'],
-          answerIndex: 0,
-        },
-      ],
-    },
-    {
-      id: 'v-farm',
-      provider: 'youtube',
-      videoId: 'lWhqORImND0',
-      title: 'Old MacDonald Had A Farm · 农场儿歌',
-      categoryId: 'english',
-      collectionIds: ['songs'],
-      visibility: 'shared',
-      durationSec: 360,
-      note: '示例视频 · 农场动物与叫声',
-      quiz: [
-        {
-          id: 'q-fm-1',
-          type: 'single',
-          prompt: 'Old MacDonald 有什么？',
-          options: ['一个农场', '一艘船', '一辆火车'],
-          answerIndex: 0,
-        },
-        {
-          id: 'q-fm-2',
-          type: 'boolean',
-          prompt: '歌里出现了 BINGO 吗？',
-          options: ['对', '错'],
-          answerIndex: 0,
-        },
-      ],
-    },
-    {
-      id: 'v-phonics-1',
-      provider: 'bilibili',
-      videoId: 'BV1cE411N7Hi',
-      title: '牛津自然拼读 Phonics World 第一级',
-      categoryId: 'english',
-      collectionIds: ['phonics'],
-      visibility: 'shared',
-      note: '示例视频 · 字母与发音',
-      quiz: [
-        {
-          id: 'q-ph-1',
-          type: 'boolean',
-          prompt: '自然拼读是帮我们把字母和声音连起来的吗？',
-          options: ['对', '错'],
-          answerIndex: 0,
-          explanation: '自然拼读（Phonics）学习字母组合对应的发音。',
-        },
-      ],
-    },
-    {
-      id: 'v-singsing',
-      provider: 'bilibili',
-      videoId: 'BV1pP41137BY',
-      title: 'English Singsing 启蒙动画合集',
-      categoryId: 'english',
-      collectionIds: ['phonics'],
-      visibility: 'shared',
-      note: '示例视频 · 日常对话与主题词汇',
-      quiz: [
-        {
-          id: 'q-ss-1',
-          type: 'single',
-          prompt: '别人问 How old are you? 应该回答什么？',
-          options: ["I'm five years old.", 'It is red.', 'My name is Tom.'],
-          answerIndex: 0,
-        },
-      ],
-    },
-    {
-      id: 'v-course-en-1',
-      provider: 'youtube',
-      videoId: 'EQ-FAk23sEA',
-      playlistId: 'PLTYeDakuqA39prNuchJBq9knaWEV6Kh1C',
-      title: '英语课程合集 1 · Peter Rabbit（Little Fox）',
-      categoryId: 'english',
-      collectionIds: ['english-course-1'],
-      visibility: 'shared',
-      note: '从 Peter Rabbit 1 开始，连续播放完整英语故事合集',
-      quiz: [
-        {
-          id: 'q-en1-1',
-          type: 'single',
-          prompt: 'Peter Rabbit 里的主角是什么小动物？',
-          options: ['兔子', '小猫', '小狗'],
-          answerIndex: 0,
-        },
-        {
-          id: 'q-en1-2',
-          type: 'boolean',
-          prompt: '这是一个英语故事（story）视频吗？',
-          options: ['对', '错'],
-          answerIndex: 0,
-        },
-      ],
-    },
-    {
-      id: 'v-course-en-2',
-      provider: 'youtube',
-      videoId: '0TDAA35xqj4',
-      playlistId: 'PLTYeDakuqA39d_pCF4aen-HUN1DJvxNnX',
-      title: '英语课程合集 2 · Puss in Boots（Little Fox）',
-      categoryId: 'english',
-      collectionIds: ['english-course-2'],
-      visibility: 'shared',
-      note: '从《穿靴子的猫》开始，连续播放完整童话合集',
-      quiz: [
-        {
-          id: 'q-en2-1',
-          type: 'single',
-          prompt: 'Puss in Boots 说的是谁的故事？',
-          options: ['穿靴子的猫', '一只鸭子', '一只小熊'],
-          answerIndex: 0,
-        },
-        {
-          id: 'q-en2-2',
-          type: 'boolean',
-          prompt: '这个合集来自 Little Fox 童话故事吗？',
-          options: ['对', '错'],
-          answerIndex: 0,
-        },
-      ],
-    },
-    {
-      id: 'v-course-draw-1',
-      provider: 'youtube',
-      videoId: 'mXg-r_MYNDw',
-      playlistId: 'PLb1L0h-_2X6cEBXs4wquVyesHsS2VRMfz',
-      title: '画画课程合集 1 · 零基础学绘画入门',
-      categoryId: 'drawing',
-      collectionIds: ['drawing-course-1'],
-      visibility: 'shared',
-      note: '画画的李瘦瘦：小白如何入门画画，连播完整教程',
-      quiz: [
-        {
-          id: 'q-dr1-1',
-          type: 'boolean',
-          prompt: '零基础也可以跟着这个合集学画画吗？',
-          options: ['对', '错'],
-          answerIndex: 0,
-        },
-        {
-          id: 'q-dr1-2',
-          type: 'single',
-          prompt: '开始学画画前，最合适的心态是？',
-          options: ['一步一步慢慢练', '一次就要画得完美', '不用动手只看'],
-          answerIndex: 0,
-        },
-      ],
-    },
-    {
-      id: 'v-course-draw-2',
-      provider: 'youtube',
-      videoId: 'lBgWiQbNpwM',
-      playlistId: 'PLt43g5oYwawf_Qvof5GqNZBLW0InWkWqx',
-      title: '画画课程合集 2 · 儿童简笔画小狗',
-      categoryId: 'drawing',
-      collectionIds: ['drawing-course-2'],
-      visibility: 'shared',
-      note: '西瓜宝宝学画画：边画边学英语，连播完整简笔画合集',
-      quiz: [
-        {
-          id: 'q-dr2-1',
-          type: 'single',
-          prompt: '这一集教大家画什么小动物？',
-          options: ['小狗', '小鱼', '小鸟'],
-          answerIndex: 0,
-        },
-        {
-          id: 'q-dr2-2',
-          type: 'boolean',
-          prompt: '这个频道一边教画画一边教英语吗？',
-          options: ['对', '错'],
-          answerIndex: 0,
-        },
-      ],
-    },
-  ],
+  collections,
+  videos,
   shop: [
     { id: 'water', name: '清泉水', price: 1, water: 25, food: 0, mood: 2, description: '给宠物解解渴', icon: 'water' },
     { id: 'milk', name: '蓝莓牛奶', price: 2, water: 16, food: 10, mood: 5, description: '甜甜的一点心意', icon: 'milk' },

@@ -1,0 +1,46 @@
+name: Sync course playlist
+
+on:
+  workflow_dispatch:
+    inputs:
+      course_id:
+        description: 'courses.json 中的课程 id'
+        required: true
+        default: 'course-cutiemelon'
+      playlist_id:
+        description: 'YouTube 播放列表 ID'
+        required: true
+        default: 'PLt43g5oYwawf_Qvof5GqNZBLW0InWkWqx'
+      limit:
+        description: '最多收录多少集'
+        required: true
+        default: '201'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-courses
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Fetch playlist episodes
+        run: node scripts/sync-playlist.mjs --course "${{ inputs.course_id }}" --playlist "${{ inputs.playlist_id }}" --limit "${{ inputs.limit }}"
+      - name: Commit updated course data
+        run: |
+          if [ -z "$(git status --porcelain src/data/courses.json)" ]; then
+            echo "没有变化，跳过提交"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/data/courses.json
+          git commit -m "Sync playlist episodes for ${{ inputs.course_id }}"
+          git push
