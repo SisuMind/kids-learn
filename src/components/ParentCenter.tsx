@@ -1,0 +1,340 @@
+import { useRef, useState } from 'react';
+import { useApp } from '../state/AppContext';
+import { defaultCatalog } from '../data/defaultCatalog';
+import { parseVideoUrl } from '../lib/urlParser';
+import { parseBackup, serializeBackup } from '../lib/storage';
+import { sharedCatalog } from '../lib/engine';
+import type { Collection, Profile, VideoItem } from '../types';
+import { Icon } from './Icons';
+
+function download(filename: string, text: string) {
+  const blob = new Blob([text], { type: 'application/json;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+interface ParsedLine {
+  line: string;
+  ok: boolean;
+  title?: string;
+  error?: string;
+  provider?: VideoItem['provider'];
+  videoId?: string;
+}
+
+export function ParentCenter() {
+  const { state, catalog, date, updateCatalog, addProfile, setActiveProfile, updateProfile, verifyPin, setPin, replaceState, resetAll } = useApp();
+  const [unlocked, setUnlocked] = useState(false);
+  const [pinInput, setPinInput] = useState('');
+  const [pinError, setPinError] = useState('');
+  const [tab, setTab] = useState<'import' | 'profiles' | 'collections' | 'backup'>('import');
+
+  const [rawLines, setRawLines] = useState('');
+  const [categoryId, setCategoryId] = useState(catalog.categories[0]?.id ?? 'english');
+  const [collectionId, setCollectionId] = useState<string>('none');
+  const [visibility, setVisibility] = useState<'private' | 'shared'>('private');
+  const [importMsg, setImportMsg] = useState('');
+
+  const [newName, setNewName] = useState('');
+  const [newAvatar, setNewAvatar] = useState<Profile['avatar']>('bear');
+  const [newPin, setNewPin] = useState('');
+  const [pinMsg, setPinMsg] = useState('');
+  const [newCollectionTitle, setNewCollectionTitle] = useState('');
+  const [selectedCol, setSelectedCol] = useState<string>(catalog.collections[0]?.id ?? '');
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  if (!unlocked) {
+    return (
+      <section className="card pin-gate">
+        <div className="pin-icon"><Icon name="lock" size={32} /></div>
+        <h1>家长中心</h1>
+        <p className="muted">导入视频、设置每日任务和查看全部成长记录需要输入家长 PIN。</p>
+        <form onSubmit={(e) => {
+          e.preventDefault();
+          if (verifyPin(pinInput)) { setUnlocked(true); setPinError(''); }
+          else setPinError('PIN 不对，请再试一次');
+        }}>
+          <label className="field">
+            <span>家长 PIN</span>
+            <input
+              type="password"
+              inputMode="numeric"
+              autoComplete="off"
+              value={pinInput}
+              onChange={(e) => setPinInput(e.target.value)}
+              placeholder="输入 4 位数字"
+            />
+          </label>
+          {pinError && <p className="error-text" role="alert">{pinError}</p>}
+          <button type="submit" className="btn primary big">进入家长中心</button>
+        </form>
+        <p className="muted small">首次使用默认 PIN 为 1234，进入后请立即修改。PIN 只是防误触的界面保护，不是加密账户。</p>
+      </section>
+    );
+  }
+
+  const parsed: ParsedLine[] = rawLines
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .map((line) => {
+      const [urlPart, ...titleParts] = line.split('|');
+      const result = parseVideoUrl(urlPart ?? '');
+      if (!result.ok) return { line, ok: false, error: result.error };
+      return { line, ok: true, provider: result.value.provider, videoId: result.value.videoId, title: titleParts.join('|').trim() || undefined };
+    });
+
+  function importVideos() {
+    const good = parsed.filter((p) => p.ok);
+    if (good.length === 0) { setImportMsg('没有可导入的有效链接'); return; }
+    const base = state.catalogOverride ?? defaultCatalog;
+    const stamp = Date.now().toString(36);
+    const newVideos: VideoItem[] = good.map((p, i) => ({
+      id: `v-${stamp}-${i}`,
+      provider: p.provider as VideoItem['provider'],
+      videoId: p.videoId as string,
+      title: p.title || `${p.provider === 'youtube' ? 'YouTube' : p.provider === 'bilibili' ? 'B 站' : '本地'} 视频 ${String(p.videoId).slice(0, 10)}`,
+      categoryId,
+      collectionIds: collectionId === 'none' ? [] : [collectionId],
+      visibility,
+      quiz: [],
+    }));
+    const collections = base.collections.map((c) =>
+      c.id === collectionId ? { ...c, videoIds: [...c.videoIds, ...newVideos.map((v) => v.id)] } : c,
+    );
+    updateCatalog({ ...base, videos: [...base.videos, ...newVideos], collections });
+    setRawLines('');
+    setImportMsg(
+      visibility === 'private'
+        ? `已导入 ${newVideos.length} 个仅本机私密的视频，不会出现在导出的共享目录中。`
+        : `已导入 ${newVideos.length} 个可共享视频；导出共享目录并提交到仓库后，才会同步给所有设备。`,
+    );
+  }
+
+  function addCollection() {
+    const title = newCollectionTitle.trim();
+    if (!title) return;
+    const base = state.catalogOverride ?? defaultCatalog;
+    const col: Collection = { id: `c-${Date.now().toString(36)}`, title, categoryId, videoIds: [] };
+    updateCatalog({ ...base, collections: [...base.collections, col] });
+    setNewCollectionTitle('');
+    setSelectedCol(col.id);
+  }
+
+  function toggleInCollection(videoId: string) {
+    const base = state.catalogOverride ?? defaultCatalog;
+    const collections = base.collections.map((c) => {
+      if (c.id !== selectedCol) return c;
+      const has = c.videoIds.includes(videoId);
+      return { ...c, videoIds: has ? c.videoIds.filter((id) => id !== videoId) : [...c.videoIds, videoId] };
+    });
+    updateCatalog({ ...base, collections });
+  }
+
+  function handleBackupFile(file: File | undefined) {
+    if (!file) return;
+    file.text().then((text) => {
+      const next = parseBackup(text);
+      if (!next) { setImportMsg('备份文件格式不正确'); return; }
+      replaceState(next);
+      setImportMsg('备份已恢复');
+    });
+  }
+
+  return (
+    <div className="page-stack">
+      <section className="card parent-head">
+        <div className="section-head">
+          <h1><Icon name="parent" /> 家长中心</h1>
+          <button type="button" className="btn tiny ghost" onClick={() => setUnlocked(false)}>锁定</button>
+        </div>
+        <p className="muted small">导入时可选「仅本机私密」或「可共享」：私密视频只留在当前浏览器；可共享视频需导出 <code>catalog.json</code> 并提交到仓库，才会同步给所有设备。</p>
+        <div className="chip-row">
+          {([['import', '导入视频'], ['profiles', '孩子与任务'], ['collections', '合集管理'], ['backup', '备份与安全']] as const).map(([key, label]) => (
+            <button key={key} type="button" className={`chip ${tab === key ? 'active' : ''}`} onClick={() => setTab(key)}>{label}</button>
+          ))}
+        </div>
+      </section>
+
+      {tab === 'import' && (
+        <section className="card">
+          <h2><Icon name="upload" /> 批量导入视频链接</h2>
+          <p className="muted small">每行一个链接，可用 <code>链接 | 自定义标题</code>。支持 YouTube（watch / youtu.be / shorts / embed）、B 站 BV 链接和本站 media/ 下的 MP4。</p>
+          <label className="field">
+            <span>视频链接</span>
+            <textarea
+              rows={6}
+              value={rawLines}
+              onChange={(e) => setRawLines(e.target.value)}
+              placeholder={'https://www.youtube.com/watch?v=xxxxxxxxxxx | 我的标题\nhttps://www.bilibili.com/video/BV1xx411c7mu'}
+            />
+          </label>
+          <div className="row gap wrap">
+            <label className="field compact">
+              <span>分类</span>
+              <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+                {catalog.categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </label>
+            <label className="field compact">
+              <span>加入合集</span>
+              <select value={collectionId} onChange={(e) => setCollectionId(e.target.value)}>
+                <option value="none">暂不加入</option>
+                {catalog.collections.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
+              </select>
+            </label>
+            <label className="field compact">
+              <span>共享范围</span>
+              <select value={visibility} onChange={(e) => setVisibility(e.target.value as 'private' | 'shared')}>
+                <option value="private">仅本机私密（默认）</option>
+                <option value="shared">可共享（导出目录包含）</option>
+              </select>
+            </label>
+          </div>
+          {parsed.length > 0 && (
+            <div className="parse-preview">
+              <b>解析预览（{parsed.filter((p) => p.ok).length} 成功 / {parsed.filter((p) => !p.ok).length} 失败）</b>
+              <ul>
+                {parsed.map((p, i) => (
+                  <li key={i} className={p.ok ? 'ok' : 'bad'}>
+                    {p.ok ? <Icon name="checkCircle" size={16} /> : <Icon name="warning" size={16} />}
+                    <span>{p.ok ? `${p.provider} · ${p.videoId}${p.title ? ` · ${p.title}` : ''}` : `${p.line} → ${p.error}`}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {importMsg && <div className="notice" role="status">{importMsg}</div>}
+          <button type="button" className="btn primary big" disabled={!parsed.some((p) => p.ok)} onClick={importVideos}>
+            <Icon name="plus" /> 加入目录
+          </button>
+          <p className="muted small">
+            提示：UP 主可关闭嵌入权限，年龄限制或地区限制也会影响播放；导入后请点开确认，不能嵌入的视频会显示「在源站打开」降级入口。
+          </p>
+        </section>
+      )}
+
+      {tab === 'profiles' && (
+        <>
+          <section className="card">
+            <h2>孩子档案</h2>
+            <div className="profile-list">
+              {state.profiles.map((p) => (
+                <button key={p.id} type="button" className={`profile-row ${p.id === state.activeProfileId ? 'active' : ''}`} onClick={() => setActiveProfile(p.id)}>
+                  <span className="avatar-dot">{p.avatar.slice(0, 1).toUpperCase()}</span>
+                  <b>{p.name}</b>
+                  <span className="muted small">学习 {p.studyDays.length} 天 · 宠物「{p.pet.name}」</span>
+                  <span className="pill">{p.id === state.activeProfileId ? '当前' : '切换'}</span>
+                </button>
+              ))}
+            </div>
+            <div className="row gap wrap">
+              <label className="field compact"><span>新孩子名字</span><input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="例如：妹妹" /></label>
+              <label className="field compact"><span>头像</span>
+                <select value={newAvatar} onChange={(e) => setNewAvatar(e.target.value as Profile['avatar'])}>
+                  <option value="fox">小狐狸</option><option value="bear">小熊</option><option value="owl">小猫头鹰</option><option value="cat">小猫</option><option value="rabbit">小兔</option>
+                </select>
+              </label>
+              <button type="button" className="btn primary" disabled={!newName.trim()} onClick={() => { addProfile(newName.trim(), newAvatar); setNewName(''); }}><Icon name="plus" /> 添加孩子</button>
+            </div>
+          </section>
+          <section className="card">
+            <h2>当前孩子的每日任务（{state.profiles.find((p) => p.id === state.activeProfileId)?.name}）</h2>
+            <div className="row gap wrap">
+              <label className="field compact"><span>每天看几个视频</span>
+                <select
+                  value={state.profiles.find((p) => p.id === state.activeProfileId)?.settings.videosPerDay ?? 2}
+                  onChange={(e) => updateProfile((p) => ({ ...p, settings: { ...p.settings, videosPerDay: Number(e.target.value), quizPerDay: Math.min(p.settings.quizPerDay, Number(e.target.value)) } }))}
+                >{[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n} 个</option>)}</select>
+              </label>
+              <label className="field compact"><span>每天几次小测</span>
+                <select
+                  value={state.profiles.find((p) => p.id === state.activeProfileId)?.settings.quizPerDay ?? 2}
+                  onChange={(e) => updateProfile((p) => ({ ...p, settings: { ...p.settings, quizPerDay: Number(e.target.value) } }))}
+                >{[0, 1, 2, 3, 4].map((n) => <option key={n} value={n}>{n} 次</option>)}</select>
+              </label>
+              <label className="field compact"><span>每日星星上限</span>
+                <select
+                  value={state.profiles.find((p) => p.id === state.activeProfileId)?.settings.dailyStarCap ?? 12}
+                  onChange={(e) => updateProfile((p) => ({ ...p, settings: { ...p.settings, dailyStarCap: Number(e.target.value) } }))}
+                >{[6, 9, 12, 18, 24].map((n) => <option key={n} value={n}>{n} 颗</option>)}</select>
+              </label>
+            </div>
+            <p className="muted small">同一视频每天只计一次星；小测按首次正确率补差，复习不加星。任务按目录顺序推荐未看过的视频。</p>
+          </section>
+        </>
+      )}
+
+      {tab === 'collections' && (
+        <section className="card">
+          <h2><Icon name="book" /> 合集管理</h2>
+          <div className="row gap wrap">
+            <label className="field compact"><span>选择合集</span>
+              <select value={selectedCol} onChange={(e) => setSelectedCol(e.target.value)}>
+                {catalog.collections.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
+              </select>
+            </label>
+            <label className="field compact"><span>新建合集</span><input value={newCollectionTitle} onChange={(e) => setNewCollectionTitle(e.target.value)} placeholder="例如：芬兰语颜色" /></label>
+            <button type="button" className="btn primary" disabled={!newCollectionTitle.trim()} onClick={addCollection}><Icon name="plus" /> 新建</button>
+          </div>
+          <div className="collection-checklist">
+            {catalog.videos.map((v) => {
+              const col = catalog.collections.find((c) => c.id === selectedCol);
+              const included = Boolean(col?.videoIds.includes(v.id));
+              return (
+                <label key={v.id} className="check-row">
+                  <input type="checkbox" checked={included} onChange={() => toggleInCollection(v.id)} />
+                  <span>{v.title}</span>
+                  <small className="muted">{v.visibility === 'private' ? '仅本机私密' : v.provider}</small>
+                </label>
+              );
+            })}
+          </div>
+          <h3 className="subhead">知识点题库</h3>
+          <p className="muted small">当前为演示题库。正式上线时建议把题库写成 <code>data/catalog.json</code> 随仓库发布，或后续在家长中心增加可视化出题表单。</p>
+          <ul className="quiz-outline">
+            {catalog.videos.map((v) => <li key={v.id}><b>{v.title}</b> · {v.quiz.length} 道题</li>)}
+          </ul>
+        </section>
+      )}
+
+      {tab === 'backup' && (
+        <>
+          <section className="card">
+            <h2>导出与备份</h2>
+            <div className="row gap wrap">
+              <button type="button" className="btn outline" onClick={() => download('catalog.json', JSON.stringify(sharedCatalog(catalog), null, 2))}>
+                <Icon name="download" /> 导出共享目录 catalog.json
+              </button>
+              <button type="button" className="btn outline" onClick={() => download(`kids-learn-backup-${date}.json`, serializeBackup(state))}>
+                <Icon name="download" /> 导出全部进度备份
+              </button>
+              <button type="button" className="btn outline" onClick={() => fileRef.current?.click()}>
+                <Icon name="upload" /> 导入备份
+              </button>
+              <input ref={fileRef} type="file" accept="application/json" hidden onChange={(e) => handleBackupFile(e.target.files?.[0])} />
+            </div>
+            <p className="muted small">「共享目录」只包含可共享视频，提交到仓库后所有设备可见；「全部进度备份」含私密视频与星星/宠物/成长记录，只属于当前浏览器，请勿公开提交。</p>
+            {importMsg && <div className="notice" role="status">{importMsg}</div>}
+          </section>
+          <section className="card">
+            <h2>修改家长 PIN</h2>
+            <div className="row gap wrap">
+              <label className="field compact"><span>新 PIN（建议 4–6 位数字）</span><input type="password" inputMode="numeric" value={newPin} onChange={(e) => setNewPin(e.target.value)} /></label>
+              <button type="button" className="btn primary" disabled={newPin.length < 4} onClick={() => { setPin(newPin); setNewPin(''); setPinMsg('PIN 已更新'); }}>保存新 PIN</button>
+            </div>
+            {pinMsg && <div className="notice" role="status">{pinMsg}</div>}
+            <hr />
+            <button type="button" className="btn danger" onClick={() => {
+              if (window.confirm('确定清空所有孩子、星星、宠物与成长记录吗？此操作不可撤销，请先导出备份。')) resetAll();
+            }}>清空本机全部数据</button>
+          </section>
+        </>
+      )}
+    </div>
+  );
+}

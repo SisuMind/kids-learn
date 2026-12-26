@@ -1,0 +1,149 @@
+import { useState } from 'react';
+import { AppProvider, useApp } from './state/AppContext';
+import { availableStars, completeWatch, settleQuiz } from './lib/engine';
+import type { QuizResult, VideoItem } from './types';
+import { Icon } from './components/Icons';
+import { KidHome } from './components/KidHome';
+import { VideoLibrary } from './components/VideoLibrary';
+import { VideoPlayer } from './components/VideoPlayer';
+import { QuizView } from './components/QuizView';
+import { PetView } from './components/PetView';
+import { GrowthView } from './components/GrowthView';
+import { ParentCenter } from './components/ParentCenter';
+
+type Tab = 'home' | 'library' | 'pet' | 'growth' | 'parent';
+type Focus = { kind: 'video' | 'quiz'; videoId: string } | null;
+
+const tabs: Array<{ id: Tab; label: string; icon: string }> = [
+  { id: 'home', label: '今日', icon: 'home' },
+  { id: 'library', label: '视频库', icon: 'library' },
+  { id: 'pet', label: '宠物', icon: 'paw' },
+  { id: 'growth', label: '成长', icon: 'growth' },
+  { id: 'parent', label: '家长', icon: 'parent' },
+];
+
+function Shell() {
+  const { profile, catalog, date, updateProfile, state, setActiveProfile } = useApp();
+  const [tab, setTab] = useState<Tab>('home');
+  const [focus, setFocus] = useState<Focus>(null);
+  const [toast, setToast] = useState('');
+  const [profileMenu, setProfileMenu] = useState(false);
+
+  const focusVideo = focus ? catalog.videos.find((v) => v.id === focus.videoId) : undefined;
+  const day = profile.days[date];
+  const stars = availableStars(profile);
+
+  function showToast(msg: string) {
+    setToast(msg);
+    window.setTimeout(() => setToast(''), 2600);
+  }
+
+  function openVideo(video: VideoItem) {
+    setFocus({ kind: 'video', videoId: video.id });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function openQuiz(video: VideoItem) {
+    setFocus({ kind: 'quiz', videoId: video.id });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function handleWatch(video: VideoItem) {
+    const outcome = completeWatch(profile, video, date);
+    updateProfile(() => outcome.profile);
+    showToast(outcome.awardedStars > 0 ? `得到 ${outcome.awardedStars} 颗星！` : '今天已经领过这颗星啦');
+  }
+
+  function handleQuizFinish(video: VideoItem, answers: number[]): QuizResult {
+    const outcome = settleQuiz(profile, video, answers, date);
+    if (outcome) {
+      updateProfile(() => outcome.profile);
+      return outcome.result;
+    }
+    return { score: 0, correct: 0, total: 0, awardedStars: 0 };
+  }
+
+  function navigate(next: Tab) {
+    setFocus(null);
+    setTab(next);
+    setProfileMenu(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  return (
+    <div className={`app ${focus ? 'in-focus' : ''}`}>
+      <header className="topbar wrap">
+        <button type="button" className="brand" onClick={() => navigate('home')} aria-label="回到今日">
+          <span className="brand-mark"><Icon name="star" size={20} /></span>
+          <span>星星学堂</span>
+        </button>
+        <div className="topbar-right">
+          <span className="star-badge" aria-label={`可用星星 ${stars}`}><Icon name="star" /> {stars}</span>
+          <div className="profile-switch">
+            <button type="button" className="profile-chip" onClick={() => setProfileMenu((v) => !v)} aria-expanded={profileMenu}>
+              <span className="avatar-dot small">{profile.avatar.slice(0, 1).toUpperCase()}</span>{profile.name}
+            </button>
+            {profileMenu && (
+              <div className="profile-menu" role="menu">
+                {state.profiles.map((p) => (
+                  <button key={p.id} type="button" role="menuitem" className={p.id === profile.id ? 'active' : ''} onClick={() => { setActiveProfile(p.id); setProfileMenu(false); }}>
+                    <span className="avatar-dot small">{p.avatar.slice(0, 1).toUpperCase()}</span> {p.name}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          <button type="button" className="btn tiny outline desktop-only" onClick={() => navigate('parent')}><Icon name="lock" size={15} /> 家长</button>
+        </div>
+      </header>
+
+      <main className="main wrap">
+        {focusVideo && focus?.kind === 'video' ? (
+          <VideoPlayer
+            video={focusVideo}
+            watched={Boolean(day?.watchedVideoIds.includes(focusVideo.id))}
+            hasQuiz={focusVideo.quiz.length > 0}
+            quizDone={Boolean(day?.quizVideoIds.includes(focusVideo.id))}
+            onBack={() => setFocus(null)}
+            onWatched={() => handleWatch(focusVideo)}
+            onQuiz={() => openQuiz(focusVideo)}
+          />
+        ) : focusVideo && focus?.kind === 'quiz' ? (
+          <QuizView
+            video={focusVideo}
+            onBack={() => setFocus(null)}
+            onGoPet={() => navigate('pet')}
+            onFinish={(answers) => handleQuizFinish(focusVideo, answers)}
+          />
+        ) : tab === 'home' ? (
+          <KidHome onOpenVideo={openVideo} onOpenQuiz={openQuiz} onGoPet={() => navigate('pet')} onGoGrowth={() => navigate('growth')} />
+        ) : tab === 'library' ? (
+          <VideoLibrary onOpenVideo={openVideo} />
+        ) : tab === 'pet' ? (
+          <PetView />
+        ) : tab === 'growth' ? (
+          <GrowthView />
+        ) : (
+          <ParentCenter />
+        )}
+      </main>
+
+      {!focus && (
+        <nav className="tabbar" aria-label="主导航">
+          {tabs.map((t) => (
+            <button key={t.id} type="button" className={`tab ${tab === t.id ? 'active' : ''}`} onClick={() => navigate(t.id)} aria-current={tab === t.id ? 'page' : undefined}>
+              <Icon name={t.icon} size={21} />
+              <span>{t.label}</span>
+            </button>
+          ))}
+        </nav>
+      )}
+
+      {toast && <div className="toast" role="status"><Icon name="star" /> {toast}</div>}
+    </div>
+  );
+}
+
+export default function App() {
+  return <AppProvider><Shell /></AppProvider>;
+}
