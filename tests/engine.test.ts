@@ -37,6 +37,17 @@ describe('parseVideoUrl', () => {
     }
   });
 
+  it('keeps YouTube playlist ID for full-course playback', () => {
+    const r = parseVideoUrl('https://www.youtube.com/watch?v=EQ-FAk23sEA&list=PLTYeDakuqA39prNuchJBq9knaWEV6Kh1C');
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.value.videoId).toBe('EQ-FAk23sEA');
+      expect(r.value.playlistId).toBe('PLTYeDakuqA39prNuchJBq9knaWEV6Kh1C');
+      expect(r.value.embedUrl).toContain('list=PLTYeDakuqA39prNuchJBq9knaWEV6Kh1C');
+      expect(r.value.sourceUrl).toContain('list=PLTYeDakuqA39prNuchJBq9knaWEV6Kh1C');
+    }
+  });
+
   it('parses Bilibili BV and rejects b23.tv / unsupported hosts', () => {
     const ok = parseVideoUrl('https://www.bilibili.com/video/BV1cE411N7Hi');
     expect(ok.ok).toBe(true);
@@ -134,5 +145,21 @@ describe('pet and growth', () => {
     expect(shared.videos.some((v) => v.id === 'v-secret')).toBe(false);
     expect(shared.collections.find((c) => c.id === 'greetings')?.videoIds).not.toContain('v-secret');
     expect(shared.videos.length).toBe(defaultCatalog.videos.length);
+  });
+
+  it('keeps catalog collections and quizzes internally consistent', () => {
+    const ids = new Set(defaultCatalog.videos.map((v) => v.id));
+    const catIds = new Set(defaultCatalog.categories.map((c) => c.id));
+    for (const v of defaultCatalog.videos) {
+      expect(catIds.has(v.categoryId)).toBe(true);
+      expect(v.quiz.length).toBeGreaterThan(0);
+      for (const cId of v.collectionIds) {
+        expect(defaultCatalog.collections.some((c) => c.id === cId)).toBe(true);
+      }
+    }
+    for (const c of defaultCatalog.collections) {
+      for (const id of c.videoIds) expect(ids.has(id)).toBe(true);
+    }
+    expect(defaultCatalog.videos.filter((v) => v.playlistId).length).toBe(4);
   });
 });

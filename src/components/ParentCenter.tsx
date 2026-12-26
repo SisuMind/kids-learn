@@ -24,6 +24,7 @@ interface ParsedLine {
   error?: string;
   provider?: VideoItem['provider'];
   videoId?: string;
+  playlistId?: string;
 }
 
 export function ParentCenter() {
@@ -85,7 +86,7 @@ export function ParentCenter() {
       const [urlPart, ...titleParts] = line.split('|');
       const result = parseVideoUrl(urlPart ?? '');
       if (!result.ok) return { line, ok: false, error: result.error };
-      return { line, ok: true, provider: result.value.provider, videoId: result.value.videoId, title: titleParts.join('|').trim() || undefined };
+      return { line, ok: true, provider: result.value.provider, videoId: result.value.videoId, playlistId: result.value.playlistId, title: titleParts.join('|').trim() || undefined };
     });
 
   function importVideos() {
@@ -101,6 +102,7 @@ export function ParentCenter() {
       categoryId,
       collectionIds: collectionId === 'none' ? [] : [collectionId],
       visibility,
+      playlistId: p.playlistId,
       quiz: [],
     }));
     const collections = base.collections.map((c) =>
@@ -202,7 +204,7 @@ export function ParentCenter() {
                 {parsed.map((p, i) => (
                   <li key={i} className={p.ok ? 'ok' : 'bad'}>
                     {p.ok ? <Icon name="checkCircle" size={16} /> : <Icon name="warning" size={16} />}
-                    <span>{p.ok ? `${p.provider} · ${p.videoId}${p.title ? ` · ${p.title}` : ''}` : `${p.line} → ${p.error}`}</span>
+                    <span>{p.ok ? `${p.provider} · ${p.videoId}${p.playlistId ? ` · 合集 ${p.playlistId}` : ''}${p.title ? ` · ${p.title}` : ''}` : `${p.line} → ${p.error}`}</span>
                   </li>
                 ))}
               </ul>

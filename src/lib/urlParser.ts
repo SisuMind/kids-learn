@@ -3,6 +3,7 @@ import type { Provider } from '../types';
 export interface ParsedVideo {
   provider: Provider;
   videoId: string;
+  playlistId?: string;
   embedUrl: string;
   sourceUrl: string;
 }
@@ -11,10 +12,12 @@ export type ParseResult = { ok: true; value: ParsedVideo } | { ok: false; error:
 
 const YT_ID = /^[A-Za-z0-9_-]{11}$/;
 const BV_ID = /^BV[0-9A-Za-z]{10}$/;
+const PLAYLIST_ID = /^[A-Za-z0-9_-]{10,40}$/;
 
-export function embedUrlFor(provider: Provider, videoId: string): string {
+export function embedUrlFor(provider: Provider, videoId: string, playlistId?: string): string {
   if (provider === 'youtube') {
-    return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(videoId)}?rel=0&playsinline=1&cc_load_policy=1`;
+    const list = playlistId && PLAYLIST_ID.test(playlistId) ? `&list=${encodeURIComponent(playlistId)}` : '';
+    return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(videoId)}?rel=0&playsinline=1&cc_load_policy=1${list}`;
   }
   if (provider === 'bilibili') {
     return `https://player.bilibili.com/player.html?bvid=${encodeURIComponent(videoId)}&page=1&danmaku=0&high_quality=1`;
@@ -22,8 +25,11 @@ export function embedUrlFor(provider: Provider, videoId: string): string {
   return videoId;
 }
 
-export function sourceUrlFor(provider: Provider, videoId: string): string {
-  if (provider === 'youtube') return `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`;
+export function sourceUrlFor(provider: Provider, videoId: string, playlistId?: string): string {
+  if (provider === 'youtube') {
+    const list = playlistId && PLAYLIST_ID.test(playlistId) ? `&list=${encodeURIComponent(playlistId)}` : '';
+    return `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}${list}`;
+  }
   if (provider === 'bilibili') return `https://www.bilibili.com/video/${encodeURIComponent(videoId)}`;
   return videoId;
 }
@@ -37,12 +43,7 @@ export function parseVideoUrl(rawInput: string): ParseResult {
     const path = raw.startsWith('./') ? raw.slice(2) : raw.replace(/^\//, '');
     return {
       ok: true,
-      value: {
-        provider: 'mp4',
-        videoId: path,
-        embedUrl: path,
-        sourceUrl: path,
-      },
+      value: { provider: 'mp4', videoId: path, embedUrl: path, sourceUrl: path },
     };
   }
 
@@ -71,7 +72,18 @@ export function parseVideoUrl(rawInput: string): ParseResult {
       }
     }
     if (!YT_ID.test(id)) return { ok: false, error: '未能识别 YouTube 视频 ID（需 11 位）' };
-    return { ok: true, value: { provider: 'youtube', videoId: id, embedUrl: embedUrlFor('youtube', id), sourceUrl: sourceUrlFor('youtube', id) } };
+    const rawList = url.searchParams.get('list') ?? undefined;
+    const playlistId = rawList && PLAYLIST_ID.test(rawList) ? rawList : undefined;
+    return {
+      ok: true,
+      value: {
+        provider: 'youtube',
+        videoId: id,
+        playlistId,
+        embedUrl: embedUrlFor('youtube', id, playlistId),
+        sourceUrl: sourceUrlFor('youtube', id, playlistId),
+      },
+    };
   }
 
   if (host === 'bilibili.com' || host === 'm.bilibili.com') {

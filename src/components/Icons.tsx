@@ -27,6 +27,7 @@ const paths: Record<string, string> = {
   cake: 'M4 13h16v8H4zM6 13V9h12v4M12 4v3M8 5v2M16 5v2M4 21h16',
   close: 'M6 6l12 12M18 6L6 18',
   refresh: 'M20 11a8 8 0 10-2 6M20 4v7h-7',
+  palette: 'M12 3a9 9 0 100 18h1.5a2.5 2.5 0 001.6-4.4 1.8 1.8 0 01.6-3.1H18a3 3 0 003-3A9 9 0 0012 3zM7.5 11h.01M10 7.5h.01M15 7.5h.01M17.5 11h.01',
   checkCircle: 'M12 3a9 9 0 100 18 9 9 0 000-18zm-4 9l3 3 5-6',
 };
 

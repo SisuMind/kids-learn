@@ -75,11 +75,22 @@ export function VideoLibrary({ onOpenVideo }: VideoLibraryProps) {
               return (
                 <button key={v.id} type="button" className="video-card" onClick={() => onOpenVideo(v)}>
                   <div className="video-thumb">
-                    <Icon name="play" size={28} />
-                    <span className="thumb-platform">{v.provider === 'youtube' ? 'YouTube' : v.provider === 'bilibili' ? 'B 站' : 'MP4'}</span>
+                    {v.provider === 'youtube' && (
+                      <img
+                        src={`https://i.ytimg.com/vi/${encodeURIComponent(v.videoId)}/hqdefault.jpg`}
+                        alt=""
+                        width="480"
+                        height="360"
+                        loading="lazy"
+                        onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                      />
+                    )}
+                    <span className="thumb-play"><Icon name="play" size={28} /></span>
+                    <span className="thumb-platform">{v.playlistId ? '完整合集' : v.provider === 'youtube' ? 'YouTube' : v.provider === 'bilibili' ? 'B 站' : 'MP4'}</span>
                   </div>
                   <div className="video-meta">
                     <span className="pill soft">{cat?.name ?? '学习'}</span>
+                    {v.playlistId && <span className="pill">合集课程</span>}
                     {watched && <span className="pill done-pill"><Icon name="check" size={13} /> 看过</span>}
                   </div>
                   <h3>{v.title}</h3>

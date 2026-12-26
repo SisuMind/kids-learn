@@ -21,13 +21,15 @@ export interface VideoItem {
   note?: string;
   /** 'private' videos never enter the exported shared catalog or the repository. */
   visibility?: 'shared' | 'private';
+  /** YouTube playlist ID: plays the full course starting from videoId. */
+  playlistId?: string;
   quiz: QuizQuestion[];
 }
 
 export interface Category {
   id: string;
   name: string;
-  icon: 'book' | 'globe' | 'math' | 'flask' | 'music' | 'star';
+  icon: 'book' | 'globe' | 'math' | 'flask' | 'music' | 'star' | 'palette';
 }
 
 export interface Collection {

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { VideoItem } from '../types';
-import { sourceUrlFor } from '../lib/urlParser';
+import { embedUrlFor, sourceUrlFor } from '../lib/urlParser';
 import { Icon } from './Icons';
 
 interface VideoPlayerProps {
@@ -22,11 +22,9 @@ export function VideoPlayer({ video, watched, hasQuiz, quizDone, onBack, onWatch
     return () => window.clearInterval(id);
   }, [video.id]);
 
-  const sourceUrl = sourceUrlFor(video.provider, video.videoId);
+  const sourceUrl = sourceUrlFor(video.provider, video.videoId, video.playlistId);
   const isYouTube = video.provider === 'youtube';
-  const iframeSrc = isYouTube
-    ? `https://www.youtube-nocookie.com/embed/${encodeURIComponent(video.videoId)}?rel=0&playsinline=1&cc_load_policy=1`
-    : `https://player.bilibili.com/player.html?bvid=${encodeURIComponent(video.videoId)}&page=1&danmaku=0&high_quality=1`;
+  const iframeSrc = embedUrlFor(video.provider, video.videoId, video.playlistId);
 
   return (
     <section className="focus-view" aria-label="视频播放">
@@ -36,6 +34,7 @@ export function VideoPlayer({ video, watched, hasQuiz, quizDone, onBack, onWatch
         </button>
         <span className="focus-title">{video.title}</span>
         <span className="pill">{isYouTube ? 'YouTube' : video.provider === 'bilibili' ? 'B 站' : '本站视频'}</span>
+        {video.playlistId && <span className="pill soft">完整合集播放</span>}
       </div>
 
       <div className="player-shell">
