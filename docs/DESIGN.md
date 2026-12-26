@@ -1,0 +1,289 @@
+# 星星学堂（kids-learn）设计文档
+
+> 本文档是项目的**设计真相源**，与代码一同版本管理。
+> **维护约定**：后续每次修改功能、数据模型、界面规则、内容目录或部署配置时，必须同步更新本文档对应章节，并在文末「变更记录」追加一条记录。文档版本与站点版本保持同步。
+>
+> 当前版本：`v0.2.0`（2026-12-26） ｜ 线上地址：<https://sisumind.org/kids-learn/> ｜ 仓库：<https://github.com/SisuMind/kids-learn> ｜ 许可：MIT
+
+---
+
+## 1. 产品定位与用户场景
+
+### 1.1 定位
+
+面向 **5–8 岁儿童**的轻量视频学习网站：家长把 YouTube / B 站等学习视频（含整段播放列表）导入并编排成分类与合集，孩子每天完成「看视频 + 知识点小测」获得星星，用星星兑换水与食物照顾虚拟宠物，并通过成长画像看见自己的积累。免登录、无后端、无广告位、无账号体系。
+
+### 1.2 角色与场景
+
+| 角色 | 核心诉求 | 界面范围 |
+| --- | --- | --- |
+| 孩子 | 每天只面对 1–3 件明确的小任务，点开即看、答完得星、喂宠物、看成长 | 今日 / 视频库 / 宠物 / 成长；大字、图标辅助、题目可朗读 |
+| 家长 | 批量贴链接建合集、配知识点题、设定每日任务与星上限、切换/新增孩子、查看成长、区分共享与私密资源 | 家长中心（PIN 门禁）、顶部孩子档案切换 |
+
+支持**多孩子档案**：每个孩子独立星星账本、每日任务设置、错题队列、宠物与勋章。
+
+### 1.3 核心闭环
+
+```
+家长导入链接 → 分类 / 合集 / 配题 / 每日目标
+      ↓
+孩子「今日任务」→ 站内播放视频 → 自评「我看完了」→ +1★
+      ↓
+知识点小测（2–5 题）→ 按正确率补差最多 +2★，错题次日回访
+      ↓
+星星商店兑换水 / 食物 → 投喂宠物（按日成长、不死亡）
+      ↓
+成长画像（天数 / 连续 / 学科分布 / 掌握度 / 勋章 / 海报）
+      ↓
+家长查看后调整下周任务与目录
+```
+
+### 1.4 设计原则
+
+1. **儿童友好**：大点击区（按钮 ≥44px）、少字多图、宠物不会生病或死亡、无倒计时压力与惩罚、尊重 `prefers-reduced-motion`。
+2. **诚实反馈**：跨域 iframe 无法可靠获知真实观看进度，采用「15 秒最短停留 + 自评完成 + 小测」组合，界面明确标注「我看完了」，不宣称精确观看时长。
+3. **隐私优先**：不收集孩子个人信息，不上传进度，YouTube 强制 `youtube-nocookie.com`，默认无自动播放。
+4. **内容合规**：只使用平台官方 iframe 嵌入或同源 MP4，不下载、不转存、不代理第三方视频；链接采用白名单；视频版权归原作者，代码 MIT 不授予任何视频素材许可。
+
+---
+
+## 2. 系统架构与数据流
+
+GitHub Pages 仅提供静态托管，没有服务端、数据库或鉴权，因此采用**三层分离**：
+
+| 层 | 承载内容 | 存放位置 | 可见性 |
+| --- | --- | --- | --- |
+| 内容层 | 分类、合集、视频链接、播放列表 ID、题库、商店物品 | `src/data/defaultCatalog.ts`（随仓库与站点发布）；家长本机改动在 `catalogOverride` | `visibility: 'shared'` 可公开；`'private'` 仅本机 |
+| 播放层 | YouTube / B 站官方 iframe，同源 MP4 | 浏览器直接请求第三方官方播放器 | 由原平台与网络决定 |
+| 成长层 | 星星账本、每日任务完成情况、错题队列、宠物、勋章、孩子档案 | `localStorage`（键 `kids-learn:v1`）+ JSON 导出导入 | 仅当前浏览器，永不进仓库 |
+
+关键约束与对策：
+
+- **免费 GitHub Pages 必须从公开仓库发布**，即使付费私有仓库，站点静态产物本身也可下载。因此「私密视频」不能打包进站点，只能在家长中心本机导入；`.gitignore` 已拦截 `catalog.json`、`private-catalog*.json`、`kids-learn-backup-*.json`、`data/private/`。
+- **嵌入失败是常态风险**：UP 主关闭嵌入、年龄限制、地区限制、网络不通都可能导致空白播放器。播放器始终提供「在源站打开」降级入口与说明。
+- **YouTube error 153**：官方要求嵌入方提供 HTTP Referer，iframe 必须使用 `referrerPolicy="strict-origin-when-cross-origin"`（不可设 `no-referrer`）。B 站播放器使用 `referrerPolicy="no-referrer"` 且默认 `danmaku=0`。
+- **儿童平台合规**：面向儿童的 YouTube 嵌入需按 YouTube API 服务条款与开发者政策自行标识 Made for Kids；使用 nocookie 不等于免除全部合规义务。
+
+---
+
+## 3. 技术选型与项目结构
+
+### 3.1 选型
+
+| 项 | 选择 | 理由 |
+| --- | --- | --- |
+| 构建 | Vite 6 | 纯静态产物，构建快；`base: '/kids-learn/'` 适配 GitHub Pages 项目站点 |
+| 框架 | React 19 + TypeScript（strict + `noUncheckedIndexedAccess`） | 孩子端/家长端/小测/宠物/成长等多状态交互，类型约束目录与题库 schema |
+| 状态 | React Context + `useState`（`AppProvider`） | 无后端，纯函数引擎 + 本地持久化；不引入额外状态库 |
+| 测试 | Vitest 3 | 对计星、防刷、宠物衰减、链接解析、目录一致性做纯逻辑回归 |
+| 样式 | 手写 CSS 变量设计系统 | 无重型 UI 库，沿用 SisuMind 极光配色，内联 SVG 图标与宠物插画 |
+| 部署 | GitHub Actions（`deploy.yml`）+ GitHub Pages | 推送 main 自动跑 `npm test` → `npm run build` → `actions/deploy-pages@v4` |
+
+版本与路径细节见 `package.json`、`vite.config.ts`、`tsconfig.json`。可用 `VITE_BASE_PATH=/` 覆盖 `base`（部署到域根时）。
+
+### 3.2 文件职责
+
+| 文件 | 职责 |
+| --- | --- |
+| `src/types.ts` | 全部领域类型：`Catalog` / `VideoItem` / `QuizQuestion` / `Profile` / `AppState` 等 |
+| `src/data/defaultCatalog.ts` | **公开共享目录**：分类、合集、视频、播放列表、题库、商店；只允许放可公开内容 |
+| `src/lib/engine.ts` | 纯领域逻辑：每日任务、星星结算与防刷、宠物衰减与投喂、成长与勋章、PIN 哈希、`sharedCatalog()` |
+| `src/lib/urlParser.ts` | 严格白名单链接解析；生成 `embedUrl` 与 `sourceUrl`，透传 YouTube `list=` |
+| `src/lib/date.ts` | 本地日历日 `today()`、`addDays()`、`daysBetween()`、`recentDays()`、星期标签 |
+| `src/lib/storage.ts` | `localStorage` 读写、版本归一化、备份序列化与解析 |
+| `src/state/AppContext.tsx` | 全局状态、按日宠物衰减、徽章自动记录、档案切换、PIN 校验 |
+| `src/App.tsx` | 应用外壳：顶栏、孩子切换、底部标签栏、视频/小测专注视图、Toast |
+| `src/components/KidHome.tsx` | 今日任务、推荐视频、小测入口、错题回访、宠物与成长摘要 |
+| `src/components/VideoLibrary.tsx` | 分类/合集筛选、搜索、视频卡（YouTube 封面缩略图 + 合集标记） |
+| `src/components/VideoPlayer.tsx` | 官方 iframe / `<video>` 播放、最短停留计时、自评完成、降级外链 |
+| `src/components/QuizView.tsx` | 逐题作答、朗读题目、即时反馈与解析、结算与星星展示 |
+| `src/components/PetView.tsx` | 宠物状态、阶段、商店兑换与投喂反馈 |
+| `src/components/GrowthView.tsx` | 成长统计、近 7 天柱图、分类掌握度、勋章墙、Canvas PNG 海报导出 |
+| `src/components/ParentCenter.tsx` | PIN 门禁、批量导入、多孩子与任务设置、合集管理、目录/备份导出导入 |
+| `src/components/Icons.tsx` / `PetArt.tsx` | 内联 SVG 图标集与宠物四阶段插画 |
+| `src/styles/app.css` | 设计 token、组件样式、≤820px 移动布局、`100dvh`、减少动效适配 |
+| `tests/engine.test.ts` | 12 项单测（链接解析、播放列表、计星防刷、宠物、成长、共享目录过滤、目录一致性） |
+| `.github/workflows/deploy.yml` | CI 测试、构建与 Pages 部署 |
+| `docs/DESIGN.md` | 本文档 |
+
+---
+
+## 4. 数据模型
+
+### 4.1 目录（Catalog）
+
+```ts
+Catalog {
+  version: number;               // 当前 1
+  categories: Category[];        // id, name, icon
+  collections: Collection[];     // id, title, description?, categoryId?, videoIds[]
+  videos: VideoItem[];
+  shop: ShopItem[];              // id, name, price, water, food, mood, description, icon
+}
+VideoItem {
+  id, provider: 'youtube'|'bilibili'|'mp4', videoId, title,
+  categoryId, collectionIds[], durationSec?, note?,
+  visibility?: 'shared'|'private',   // 'private' 不进入共享目录导出
+  playlistId?: string,               // YouTube 播放列表 ID，站内连播
+  quiz: QuizQuestion[]               // single | boolean，options[], answerIndex, explanation?
+}
+```
+
+平台 URL 约定：
+- YouTube：`youtube.com/watch?v=ID[&list=PL...]`、`youtu.be/ID`、`/shorts/ID`、`/embed/ID`、`youtube-nocookie.com/embed/ID`；视频 ID 为 11 位 `[A-Za-z0-9_-]`，播放列表 ID 为 10–40 位 `[A-Za-z0-9_-]`。
+- B 站：`bilibili.com/video/BV...`（BV + 10 位字母数字）；`b23.tv` 短链与 av 号**不支持**，给出明确提示。
+- 本地 MP4：相对路径 `media/*.mp4`（放在 `public/media/`），站内 `<video>` 直放。
+
+### 4.2 进度（AppState / Profile）
+
+```ts
+AppState {
+  version: 1;
+  parentPinHash: string;        // FNV-1a 哈希，仅界面保护，非加密账户
+  profiles: Profile[];
+  activeProfileId: string;
+  catalogOverride?: Catalog;    // 家长在本机的目录改动（含私密视频）
+}
+Profile {
+  id, name, avatar, createdAt,
+  settings: { videosPerDay, quizPerDay, dailyStarCap },
+  days: Record<YYYY-MM-DD, DailyRecord>,   // watchedVideoIds, quizVideoIds, starsEarned
+  videos: Record<videoId, VideoProgress>,  // lastDate, bestScore, scoreStars, times
+  wrongQueue: WrongItem[],                 // videoId, questionId, misses, dueDate
+  pet: { name, water, food, mood, careCount, lastDecayDate, bornDate },
+  studyDays: string[],
+  badges: Record<badgeId, firstDate>,
+  purchases: { date, itemId, price }[]
+}
+```
+
+- 存储键：`kids-learn:v1`；备份格式 `{"format":"kids-learn-backup", ...AppState}`。
+- `storage.ts` 的 `normalizeState()` 负责旧档字段补齐与活跃档案兜底。
+- 多设备迁移靠「全部进度备份」JSON；不提供云同步与账号。
+
+---
+
+## 5. 核心规则
+
+### 5.1 每日任务（`chooseDailyTasks`）
+
+- **确定性**，不依赖随机数：按「合集展开顺序 → 其余视频」排序列，优先未看过（`times` 小者先），过滤当天已看视频，取 `videosPerDay` 个（默认 2，范围 1–5）。
+- 小测任务从当天观看列表中选有题库的视频，数量 `min(quizPerDay, watch.length)`；小测按钮在看视频解锁前禁用。
+- 家长可配置每天视频数 1–4、小测 0–4、每日星星上限 6/9/12/18/24。
+
+### 5.2 星星结算与防刷
+
+| 行为 | 星星规则 |
+| --- | --- |
+| 看完视频 | +1★；**同一视频同一天仅计一次**，重看 0★ |
+| 小测 | 满分（100）+2★，≥67% +1★，其余 0★；仅当 `score > bestScore` 时按差额补发（`bonus - prevScoreStars`），重做不重复得星 |
+| 单视频上限 | 1 + 2 = 3★ |
+| 每日上限 | 所有入账受 `dailyStarCap` 约束 |
+| 错题 | 答错进入 `wrongQueue`，`dueDate = 次日`；答对后移除；重错累加 `misses` |
+| 复习 / 游戏 | 不发星 |
+
+### 5.3 宠物系统
+
+- 状态：`water` / `food` / `mood`（0–100）。按**本地日历日**衰减一次（非实时倒计时）：水分 −18、饱腹 −14、心情 −8/天，下限分别为 5 / 5 / 10 → **永不死亡**。
+- 阶段按累计投喂次数：0 `星星蛋` → 3 `小幼崽` → 10 `成长伙伴` → 25 `守护兽`。
+- 商店：`清泉水 1★`、`蓝莓牛奶 2★`、`苹果片 2★`、`森林三明治 3★`、`小鱼干 4★`、`星星蛋糕 7★`；花费记入 `purchases`，可用星 = 累计获得 − 累计花费。
+
+### 5.4 成长画像
+
+- 统计：学习天数、当前/最长连续天数、累计与可用星星、看过视频数、小测次数与平均首次/最佳正确率、按分类的观看数与小测掌握度、近 7 天活动柱图。
+- 勋章 10 枚（条件由 `evaluateBadges()` 定义，解锁日期写入 `profile.badges`）：启程之星、小小研究员、满分小达人、贴心饲养员、守护之友、七日微光、月度探险家、集星者、知识收集家、跨界好奇家。
+- 可导出 900×1200 PNG 成长海报（Canvas 绘制，无外部资源依赖）。
+
+### 5.5 家长 PIN
+
+默认 `1234`，可在「备份与安全」修改；`hashPin()` 为带前缀的 FNV-1a 哈希。**仅为防孩子误改的界面保护，不是安全鉴权**，不要用于保护敏感数据。
+
+---
+
+## 6. 界面与交互规范
+
+- **配色 token**（`src/styles/app.css`）：底色 `#f7f7f2`、卡片 `#ffffff`、主文字 `#0e2c47`、次文字 `#5a6b7b`、主蓝 `#0c3f8c`、青 `#14919b`、薄荷 `#9af387`、琥珀 `#f4b942`、珊瑚 `#e77c69`；圆角 18px 卡片 / 12px 按钮。
+- **导航**：桌面为顶部吸顶栏 + 药丸式五项标签；≤820px 改为底部固定标签栏（含 `env(safe-area-inset-bottom)`）。进入视频/小测后隐藏标签栏，切为专注视图。
+- **可访问性**：所有图标 `aria-hidden`，状态用 `role="status"` / `role="alert"`，焦点保留 `:focus-visible` 薄荷描边，题目支持 `speechSynthesis` 朗读（zh-CN，无语音包时静默降级），视频封面图带 `width="480" height="360" loading="lazy"` 和 `onError` 降级。
+- **移动端**：使用 `100dvh` 而非 `100vh`；`calc()` 运算符两侧留空格；大按钮与触控间距。
+- **减少动效**：`@media (prefers-reduced-motion: reduce)` 关闭过渡。
+
+---
+
+## 7. 内容与目录维护流程
+
+### 7.1 共享 vs 私密
+
+- `visibility: 'shared'`：随 `src/data/defaultCatalog.ts` 进入公开仓库与站点，所有人可见。
+- `visibility: 'private'`：在家长中心导入（默认即是），只写入当前浏览器 `catalogOverride`；`sharedCatalog()` 会剔除这些视频及其合集引用，因此「导出共享目录 catalog.json」绝不包含私密视频。
+- 「全部进度备份」包含私密视频与孩子数据，仅用于本机迁移，**禁止提交到仓库**。
+
+### 7.2 新增课程（含播放列表）
+
+1. 家长中心 → 导入视频：每行 `链接 | 自定义标题`，支持带 `&list=PL...` 的 YouTube 链接，解析预览会显示 playlist ID。
+2. 选择分类、合集与「共享范围」。若选「可共享」，导出 `catalog.json` 并把内容并入 `src/data/defaultCatalog.ts`（保持 `visibility: 'shared'`），提交推送后所有设备生效。
+3. 在「合集管理」勾选归属视频；题库目前以代码形式维护在 `defaultCatalog.ts` 的 `quiz` 字段中，新增题目后务必跑 `npm test`（目录一致性用例会检查分类、合集与题库引用）。
+4. 上线前点开视频确认可嵌入；不可嵌入的资源保留「在源站打开」降级。
+
+### 7.3 当前公开目录（v0.2.0）
+
+5 个分类（英语 / 芬兰语 / 数学 / 科学 / 画画）、8 个合集、10 个视频（全部 `shared`）、6 件商店物品；其中 4 个带播放列表的课程：
+
+| 合集 | 起点视频 ID | 播放列表 ID | 来源 |
+| --- | --- | --- | --- |
+| 英语课程合集 1 · Peter Rabbit | `EQ-FAk23sEA` | `PLTYeDakuqA39prNuchJBq9knaWEV6Kh1C` | Little Fox |
+| 英语课程合集 2 · Puss in Boots | `0TDAA35xqj4` | `PLTYeDakuqA39d_pCF4aen-HUN1DJvxNnX` | Little Fox |
+| 画画课程合集 1 · 零基础入门 | `mXg-r_MYNDw` | `PLb1L0h-_2X6cEBXs4wquVyesHsS2VRMfz` | 画画的李瘦瘦 |
+| 画画课程合集 2 · 儿童简笔画 | `lBgWiQbNpwM` | `PLt43g5oYwawf_Qvof5GqNZBLW0InWkWqx` | CutieMelon 西瓜宝宝 |
+
+---
+
+## 8. 构建、测试与部署
+
+### 8.1 本地命令
+
+```bash
+npm install
+npm run dev       # 本地开发
+npm test          # Vitest 纯逻辑回归（当前 12 项）
+npm run build     # tsc --noEmit && vite build → dist/
+npm run preview -- --port 4173 --host 127.0.0.1
+```
+
+### 8.2 部署链路
+
+- 仓库 `SisuMind/kids-learn` 为公开仓库，MIT `LICENSE` 位于根目录；Pages Source = **GitHub Actions**，`build_type: workflow`，继承 `sisumind.org` 自定义域。
+- 推送 `main` 触发 `.github/workflows/deploy.yml`：checkout → Node 22 → `npm ci` → `npm test` → `npm run build` → upload artifact → deploy-pages。
+- 规范地址：`https://sisumind.org/kids-learn/`；`https://sisumind.github.io/kids-learn/` 会 301 到该地址。首次新建 Pages 时 HTTPS 证书需数分钟签发，期间可能仅 HTTP 200。
+- **本机推送注意**：HTTPS 代理常间歇 502，统一走 SSH：`git push git@github.com:SisuMind/kids-learn.git main`，随后 `git update-ref refs/remotes/origin/main HEAD` 同步跟踪引用；不要改 origin 配置。
+
+### 8.3 发布前检查清单
+
+- [ ] `npm test` 与 `npm run build` 均通过
+- [ ] 共享目录内无 `private` 视频、无孩子数据、无密钥
+- [ ] 新增视频已点开验证嵌入；失败时有「在源站打开」降级
+- [ ] 移动端 390px 无横向溢出（headless Chrome 最小窗口 500px，需用 CDP `Emulation.setDeviceMetricsOverride` 实测）
+- [ ] 本文档已同步更新，并在「变更记录」追加条目
+- [ ] Actions run success，线上 HTML/JS/CSS 返回 200 且 bundle 哈希与本地 `dist/` 一致
+
+---
+
+## 9. 已知限制与演进方向
+
+| 限制 | 说明 / 后续方向 |
+| --- | --- |
+| 无后端与云同步 | 换设备靠 JSON 备份；若需多端自动同步需引入后端与账号（将脱离纯 Pages 架构） |
+| 家长 PIN 非加密 | 仅界面防误触；勿存敏感信息 |
+| 第三方嵌入不可控 | 受 UP 主、年龄/地区、网络影响；YouTube 儿童向网站需按政策自行标识 Made for Kids |
+| 题库编辑 | 当前需在 `defaultCatalog.ts` 中维护；后续可在家长中心增加可视化出题表单 |
+| 播放进度 | 无法读取跨域 iframe 真实进度；当前为自评完成 + 最短停留 + 小测 |
+| 许可边界 | MIT 仅覆盖本项目源码；第三方视频、封面、标题版权归原权利人，仅通过官方嵌入引用 |
+
+---
+
+## 10. 变更记录
+
+| 版本 | 日期 | 变更摘要 | 提交 |
+| --- | --- | --- | --- |
+| v0.1.0 | 2026-12-26 | 初版 MVP：今日任务、视频库、官方 iframe 播放、知识点小测、星星账本、宠物投喂、成长画像、多孩子档案与家长 PIN、共享/私密目录分离、GitHub Actions 部署 | `fd689d2` |
+| v0.2.0 | 2026-12-26 | 加入 4 个英语/画画 YouTube 播放列表课程：新增 `playlistId` 与连播、封面缩略图、「画画」分类与 12 道配套题；单测增至 12 项 | `167f040` |
