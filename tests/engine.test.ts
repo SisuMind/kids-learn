@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defaultCatalog } from '../src/data/defaultCatalog';
-import { parseVideoUrl } from '../src/lib/urlParser';
+import { bilibiliEmbedUrl, parseVideoUrl } from '../src/lib/urlParser';
 import {
   availableStars,
   courseProgress,
@@ -177,7 +177,11 @@ describe('pet and growth', () => {
     expect(sizes[0]).toBe(43);
     expect(sizes[1]).toBe(7);
     expect(sizes[2]).toBeGreaterThanOrEqual(15);
-    expect(defaultCatalog.collections.every((c) => Boolean(c.playlistId))).toBe(true);
+    for (const course of defaultCatalog.collections) {
+      const first = defaultCatalog.videos.find(v => v.id === course.videoIds[0])!;
+      if (first.provider === 'youtube') expect(course.playlistId).toBeTruthy();
+      else expect(course.playlistId).toBeUndefined();
+    }
     expect(defaultCatalog.videos.some((v) => v.playlistId)).toBe(false);
   });
 
@@ -196,7 +200,7 @@ describe('pet and growth', () => {
     expect(courseProgress(afterFirst, course).completed).toBe(1);
 
     expect(chooseDailyTasks(afterFirst, defaultCatalog, D)).toEqual(chooseDailyTasks(profile, defaultCatalog, D));
-    afterFirst.settings.videosPerDay = 3;
+    afterFirst.settings.videosPerDay = defaultCatalog.collections.length;
     const tasks = chooseDailyTasks(afterFirst, defaultCatalog, '2026-12-27');
     expect(tasks.watch).toContain(second.id);
     expect(tasks.watch).not.toContain(course.videoIds[2]);
@@ -226,7 +230,7 @@ describe('daily plan stability', () => {
     expect(chooseDailyTasks(p, defaultCatalog, D)).toEqual(plan);
     const tomorrow = chooseDailyTasks(p, defaultCatalog, '2026-12-27');
     expect(tomorrow.watch[0]).toBe(defaultCatalog.collections[2]!.videoIds[0]);
-    p.settings.videosPerDay = 3;
+    p.settings.videosPerDay = defaultCatalog.collections.length;
     expect(chooseDailyTasks(p, defaultCatalog, '2026-12-27').watch)
       .toContain(defaultCatalog.collections[0]!.videoIds[2]);
   });
@@ -239,5 +243,38 @@ describe('daily plan stability', () => {
     p = completeWatch(p, video, D).profile;
     expect(chooseDailyTasks(p, catalog, D).watch).toEqual([video.id]);
     expect(chooseDailyTasks(p, catalog, '2026-12-27').watch).toEqual([quizVideo.id]);
+  });
+});
+
+describe('绿色大森林', () => {
+  it('maps all 24 ordered episodes to distinct Bilibili pages and progress IDs', () => {
+    const course = defaultCatalog.collections.find(c => c.id === 'course-green-forest')!;
+    expect(course.categoryId).toBe('english');
+    expect(new Set(course.videoIds).size).toBe(24);
+    expect(course.videoIds).toHaveLength(24);
+    let child = createProfile('测试', 'fox', D);
+    for (const [index, id] of course.videoIds.entries()) {
+      const page = index + 1;
+      const video = defaultCatalog.videos.find(v => v.id === id)!;
+      expect(video).toMatchObject({ provider: 'bilibili', videoId: 'BV1VxSszKEVR', bilibiliPage: page, episode: page, categoryId: 'english' });
+      expect(video.quiz[0]!.prompt).toContain('英语');
+      const url = 'https://www.bilibili.com/video/BV1VxSszKEVR';
+      const parsed = parseVideoUrl(url + '/?vd_source=test' + (index ? '&p=' + page : ''));
+      if (!parsed.ok) throw new Error(parsed.error);
+      expect(parsed.value.sourceUrl).toBe(url + (index ? '?p=' + page : ''));
+      expect(parsed.value.embedUrl).toBe(bilibiliEmbedUrl(video.videoId, video.bilibiliPage));
+      expect(new URL(parsed.value.embedUrl).searchParams.get('page')).toBe(String(page));
+      expect(isUnlocked(child, defaultCatalog, video)).toBe(true);
+      const next = nextEpisode(defaultCatalog, video);
+      expect(next?.id).toBe(course.videoIds[index + 1]);
+      if (next) expect(isUnlocked(child, defaultCatalog, next)).toBe(false);
+      child = completeWatch(child, video, D).profile;
+    }
+  });
+
+  it('rejects invalid Bilibili page numbers', () => {
+    for (const page of ['0', '-1', '2.5', 'abc', '9007199254740992']) {
+      expect(parseVideoUrl('https://www.bilibili.com/video/BV1VxSszKEVR/?p=' + page).ok).toBe(false);
+    }
   });
 });

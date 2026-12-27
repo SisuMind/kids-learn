@@ -17,6 +17,7 @@ function validCatalog(c: Catalog) {
       [x.water,x.food,x.mood].every(amount) && typeof x.name === 'string') &&
     c.collections.every(x => x.id && typeof x.title === 'string' && strings(x.videoIds)) &&
     c.videos.every(v => typeof v.id === 'string' && typeof v.videoId === 'string' &&
+      (v.bilibiliPage === undefined || (Number.isSafeInteger(v.bilibiliPage) && v.bilibiliPage > 0)) &&
       (v.provider === 'youtube' || v.provider === 'bilibili' ||
         (v.provider === 'mp4' && v.videoId.startsWith('media/') && parseVideoUrl(v.videoId).ok)) &&
       typeof v.title === 'string' && strings(v.collectionIds) && Array.isArray(v.quiz) &&
@@ -73,6 +74,16 @@ export function normalizeState(raw: unknown): AppState | null {
     const catalogOverride = s.catalogOverride;
     if (catalogOverride !== undefined && !validCatalog(catalogOverride)) return null;
     if (catalogOverride) {
+      // v2 snapshots include local additions and parental unlock settings.
+      if (catalogOverride.version === 2 && catalogOverride.categories.some(c => c.id === 'english')) {
+        const forest = defaultCatalog.collections.find(c => c.id === 'course-green-forest');
+        if (forest && !catalogOverride.collections.some(c => c.id === forest.id) &&
+            !catalogOverride.videos.some(v => forest.videoIds.includes(v.id))) {
+          catalogOverride.collections.push(forest);
+          catalogOverride.videos.push(...defaultCatalog.videos.filter(v => forest.videoIds.includes(v.id)));
+        }
+        catalogOverride.version = 3;
+      }
       const defaults = new Map(defaultCatalog.videos.map(v => [v.id, v]));
       for (const v of catalogOverride.videos) {
         const original = defaults.get(v.id);

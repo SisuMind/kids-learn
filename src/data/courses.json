@@ -1239,5 +1239,134 @@
         "durationSec": 351
       }
     ]
+  },
+  {
+    "id": "course-green-forest",
+    "title": "绿色大森林",
+    "categoryId": "english",
+    "description": "英语故事 · 按顺序认识森林里的动物和植物",
+    "provider": "bilibili",
+    "episodes": [
+      {
+        "videoId": "BV1VxSszKEVR",
+        "bilibiliPage": 1,
+        "title": "绿色大森林"
+      },
+      {
+        "videoId": "BV1VxSszKEVR",
+        "bilibiliPage": 2,
+        "title": "绿色大森林"
+      },
+      {
+        "videoId": "BV1VxSszKEVR",
+        "bilibiliPage": 3,
+        "title": "绿色大森林"
+      },
+      {
+        "videoId": "BV1VxSszKEVR",
+        "bilibiliPage": 4,
+        "title": "绿色大森林"
+      },
+      {
+        "videoId": "BV1VxSszKEVR",
+        "bilibiliPage": 5,
+        "title": "绿色大森林"
+      },
+      {
+        "videoId": "BV1VxSszKEVR",
+        "bilibiliPage": 6,
+        "title": "绿色大森林"
+      },
+      {
+        "videoId": "BV1VxSszKEVR",
+        "bilibiliPage": 7,
+        "title": "绿色大森林"
+      },
+      {
+        "videoId": "BV1VxSszKEVR",
+        "bilibiliPage": 8,
+        "title": "绿色大森林"
+      },
+      {
+        "videoId": "BV1VxSszKEVR",
+        "bilibiliPage": 9,
+        "title": "绿色大森林"
+      },
+      {
+        "videoId": "BV1VxSszKEVR",
+        "bilibiliPage": 10,
+        "title": "绿色大森林"
+      },
+      {
+        "videoId": "BV1VxSszKEVR",
+        "bilibiliPage": 11,
+        "title": "绿色大森林"
+      },
+      {
+        "videoId": "BV1VxSszKEVR",
+        "bilibiliPage": 12,
+        "title": "绿色大森林"
+      },
+      {
+        "videoId": "BV1VxSszKEVR",
+        "bilibiliPage": 13,
+        "title": "绿色大森林"
+      },
+      {
+        "videoId": "BV1VxSszKEVR",
+        "bilibiliPage": 14,
+        "title": "绿色大森林"
+      },
+      {
+        "videoId": "BV1VxSszKEVR",
+        "bilibiliPage": 15,
+        "title": "绿色大森林"
+      },
+      {
+        "videoId": "BV1VxSszKEVR",
+        "bilibiliPage": 16,
+        "title": "绿色大森林"
+      },
+      {
+        "videoId": "BV1VxSszKEVR",
+        "bilibiliPage": 17,
+        "title": "绿色大森林"
+      },
+      {
+        "videoId": "BV1VxSszKEVR",
+        "bilibiliPage": 18,
+        "title": "绿色大森林"
+      },
+      {
+        "videoId": "BV1VxSszKEVR",
+        "bilibiliPage": 19,
+        "title": "绿色大森林"
+      },
+      {
+        "videoId": "BV1VxSszKEVR",
+        "bilibiliPage": 20,
+        "title": "绿色大森林"
+      },
+      {
+        "videoId": "BV1VxSszKEVR",
+        "bilibiliPage": 21,
+        "title": "绿色大森林"
+      },
+      {
+        "videoId": "BV1VxSszKEVR",
+        "bilibiliPage": 22,
+        "title": "绿色大森林"
+      },
+      {
+        "videoId": "BV1VxSszKEVR",
+        "bilibiliPage": 23,
+        "title": "绿色大森林"
+      },
+      {
+        "videoId": "BV1VxSszKEVR",
+        "bilibiliPage": 24,
+        "title": "绿色大森林"
+      }
+    ]
   }
 ]

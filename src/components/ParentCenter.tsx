@@ -24,6 +24,7 @@ interface ParsedLine {
   error?: string;
   provider?: VideoItem['provider'];
   videoId?: string;
+  bilibiliPage?: number;
   playlistId?: string;
 }
 
@@ -86,7 +87,7 @@ export function ParentCenter() {
       const [urlPart, ...titleParts] = line.split('|');
       const result = parseVideoUrl(urlPart ?? '');
       if (!result.ok) return { line, ok: false, error: result.error };
-      return { line, ok: true, provider: result.value.provider, videoId: result.value.videoId, playlistId: result.value.playlistId, title: titleParts.join('|').trim() || undefined };
+      return { line, ok: true, provider: result.value.provider, videoId: result.value.videoId, bilibiliPage: result.value.bilibiliPage, playlistId: result.value.playlistId, title: titleParts.join('|').trim() || undefined };
     });
 
   function importVideos() {
@@ -98,7 +99,8 @@ export function ParentCenter() {
       id: `v-${stamp}-${i}`,
       provider: p.provider as VideoItem['provider'],
       videoId: p.videoId as string,
-      title: p.title || `${p.provider === 'youtube' ? 'YouTube' : p.provider === 'bilibili' ? 'B 站' : '本地'} 视频 ${String(p.videoId).slice(0, 10)}`,
+      bilibiliPage: p.bilibiliPage,
+      title: p.title || `${p.provider === 'youtube' ? 'YouTube' : p.provider === 'bilibili' ? 'B 站' : '本地'} 视频 ${String(p.videoId).slice(0, 10)}${p.bilibiliPage ? ' · 第 ' + p.bilibiliPage + ' 集' : ''}`,
       categoryId,
       collectionIds: collectionId === 'none' ? [] : [collectionId],
       visibility,
@@ -211,7 +213,7 @@ export function ParentCenter() {
                 {parsed.map((p, i) => (
                   <li key={i} className={p.ok ? 'ok' : 'bad'}>
                     {p.ok ? <Icon name="checkCircle" size={16} /> : <Icon name="warning" size={16} />}
-                    <span>{p.ok ? `${p.provider} · ${p.videoId}${p.playlistId ? ` · 合集 ${p.playlistId}` : ''}${p.title ? ` · ${p.title}` : ''}` : `${p.line} → ${p.error}`}</span>
+                    <span>{p.ok ? `${p.provider} · ${p.videoId}${p.bilibiliPage ? ' · P' + p.bilibiliPage : ''}${p.playlistId ? ` · 合集 ${p.playlistId}` : ''}${p.title ? ` · ${p.title}` : ''}` : `${p.line} → ${p.error}`}</span>
                   </li>
                 ))}
               </ul>

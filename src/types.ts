@@ -16,6 +16,7 @@ export interface VideoItem {
   id: string;
   provider: Provider;
   videoId: string;
+  bilibiliPage?: number;
   title: string;
   categoryId: string;
   collectionIds: string[];

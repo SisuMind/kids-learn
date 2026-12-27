@@ -13,7 +13,7 @@ interface CourseSeed {
   description?: string;
   provider: string;
   playlistId?: string;
-  episodes: Array<{ videoId: string; title: string; durationSec?: number }>;
+  episodes: Array<{ videoId: string; bilibiliPage?: number; title: string; durationSec?: number }>;
 }
 
 const courses = coursesJson as CourseSeed[];
@@ -36,18 +36,19 @@ const videos: VideoItem[] = courses.flatMap((c) =>
     id: episodeId(c.id, i + 1),
     provider: c.provider === 'bilibili' ? ('bilibili' as const) : c.provider === 'mp4' ? ('mp4' as const) : ('youtube' as const),
     videoId: ep.videoId,
+    bilibiliPage: ep.bilibiliPage,
     title: `${String(i + 1).padStart(2, '0')} · ${ep.title}`,
     categoryId: c.categoryId,
     collectionIds: [c.id],
     visibility: 'shared' as const,
     episode: i + 1,
     durationSec: ep.durationSec,
-    quiz: practice(c.id, i),
+    quiz: practice(c.id, i, c.categoryId),
   })),
 );
 
 export const defaultCatalog: Catalog = {
-  version: 2,
+  version: 3,
   categories: [
     { id: 'english', name: '英语', icon: 'globe' },
     { id: 'drawing', name: '画画', icon: 'palette' },

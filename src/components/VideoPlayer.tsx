@@ -1,3 +1,4 @@
+import { bilibiliEmbedUrl } from '../lib/urlParser';
 import { useEffect, useRef, useState } from 'react';
 import type { VideoItem } from '../types';
 import { Icon } from './Icons';
@@ -155,7 +156,7 @@ export function VideoPlayer({ video, watched, hasQuiz, quizDone, nextEpisode, on
   const isYouTube = video.provider === 'youtube';
   const embedSrc = isYouTube
     ? `https://www.youtube-nocookie.com/embed/${encodeURIComponent(video.videoId)}?rel=0&playsinline=1&cc_load_policy=1&iv_load_policy=3&enablejsapi=1&origin=${encodeURIComponent(window.location.origin)}`
-    : `https://player.bilibili.com/player.html?bvid=${encodeURIComponent(video.videoId)}&page=1&danmaku=0&high_quality=1`;
+    : bilibiliEmbedUrl(video.videoId, video.bilibiliPage);
   const canConfirm = watched || ended || seconds >= threshold;
 
   return (

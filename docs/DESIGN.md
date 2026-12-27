@@ -238,6 +238,9 @@ Profile {
 
 ### 7.2 新增课程（含播放列表）
 
+《绿色大森林》共用一个 BV 号。导入时只保留 BV 号和分集参数 `p`（默认 1），以 `bilibiliPage` 保存并传给播放器的 `page`。每集使用独立进度 ID。目录从 v2 升级到 v3 时追加此课程，保留本地视频与解锁设置。YouTube 同步脚本不用于 B 站分集。
+
+
 1. 家长中心 → 导入视频：每行 `链接 | 自定义标题`，支持带 `&list=PL...` 的 YouTube 链接，解析预览会显示 playlist ID。
 2. 选择分类、合集与「共享范围」。若选「可共享」，导出 `catalog.json` 并把内容并入 `src/data/defaultCatalog.ts`（保持 `visibility: 'shared'`），提交推送后所有设备生效。
 3. 在「合集管理」勾选归属视频；题库目前以代码形式维护在 `src/data/practice.ts` 中，新增题目后务必跑 `npm test`（目录一致性用例会检查分类、合集与题库引用）。
@@ -245,12 +248,13 @@ Profile {
 
 ### 7.3 当前公开目录（v0.3.0）
 
-5 个分类、**3 门顺序课程**（全部 `shared`）、6 件商店物品；旧的示例视频与「英语合集 2」已按需求移除：
+5 个分类、**4 门顺序课程**（全部 `shared`）、6 件商店物品；旧的示例视频与「英语合集 2」已按需求移除：
 
 | 课程 | 播放列表 ID | 集数 | 来源 |
 | --- | --- | --- | --- |
 | Peter Rabbit 1 - Little Fox | `PLTYeDakuqA39prNuchJBq9knaWEV6Kh1C` | 43 | Little Fox |
 | 零基础学绘画 Learn To Draw | `PLb1L0h-_2X6cEBXs4wquVyesHsS2VRMfz` | 7 | 画画的李瘦瘦 |
+| 绿色大森林 | `BV1VxSszKEVR` | 24 | B 站分集 |
 | 西瓜宝宝学画画 | `PLt43g5oYwawf_Qvof5GqNZBLW0InWkWqx` | 201 | CutieMelon 西瓜宝宝 |
 
 剧集数据来源：YouTube 播放列表 RSS 只返回前 15 集，因此逐集 ID 通过 Invidious 播放列表接口与 YouTube 页面 `ytInitialData` 解析获取（`scripts/sync-playlist.mjs`）。

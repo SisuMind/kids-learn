@@ -33,8 +33,8 @@ const finnish: Entry[] = [
   ['aurinko', '太阳', '月亮', '星星'], ['tähti', '星星', '雨', '风'],
 ];
 
-export function practice(course: string, index: number): QuizQuestion[] {
-  const english = course === 'course-peter-rabbit';
+export function practice(course: string, index: number, categoryId: string): QuizQuestion[] {
+  const english = categoryId === 'english';
   const offset = course === 'course-cutiemelon' ? 8 : 0;
   return [english ? words : drawing, finnish, english ? words : drawing].map((bank, i) => {
     const n = (index + offset + (i === 2 ? 5 + Math.floor(index / bank.length) % 5 : 0)) % bank.length;

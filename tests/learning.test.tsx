@@ -113,3 +113,20 @@ describe('learning screens', () => {
     expect(watchThreshold()).toBe(15);
   });
 });
+
+it('adds the forest course once to v2 backups without resetting local settings', () => {
+  const state = createInitialState();
+  const old = structuredClone(defaultCatalog);
+  old.version = 2;
+  old.collections = old.collections.filter(c => c.id !== 'course-green-forest');
+  old.videos = old.videos.filter(v => !v.collectionIds.includes('course-green-forest'));
+  old.collections[0]!.sequential = false;
+  old.videos.push({...old.videos[0]!, id: 'local', visibility: 'private', collectionIds: []});
+  state.catalogOverride = old;
+  const restored = parseBackup(serializeBackup(state))!;
+  const catalog = parseBackup(serializeBackup(restored))!.catalogOverride!;
+  expect(catalog.videos).toHaveLength(old.videos.length + 24);
+  expect(catalog.collections.filter(c => c.id === 'course-green-forest')).toHaveLength(1);
+  expect(catalog.collections[0]!.sequential).toBe(false);
+  expect(catalog.videos.find(v => v.id === 'local')?.visibility).toBe('private');
+});

@@ -3,6 +3,7 @@ import type { Provider } from '../types';
 export interface ParsedVideo {
   provider: Provider;
   videoId: string;
+  bilibiliPage?: number;
   playlistId?: string;
   embedUrl: string;
   sourceUrl: string;
@@ -14,13 +15,17 @@ const YT_ID = /^[A-Za-z0-9_-]{11}$/;
 const BV_ID = /^BV[0-9A-Za-z]{10}$/;
 const PLAYLIST_ID = /^[A-Za-z0-9_-]{10,40}$/;
 
+export function bilibiliEmbedUrl(videoId: string, page = 1): string {
+  return `https://player.bilibili.com/player.html?bvid=${encodeURIComponent(videoId)}&page=${Number.isSafeInteger(page) && page > 0 ? page : 1}&danmaku=0&high_quality=1`;
+}
+
 export function embedUrlFor(provider: Provider, videoId: string, playlistId?: string): string {
   if (provider === 'youtube') {
     const list = playlistId && PLAYLIST_ID.test(playlistId) ? `&list=${encodeURIComponent(playlistId)}` : '';
     return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(videoId)}?rel=0&playsinline=1&cc_load_policy=1${list}`;
   }
   if (provider === 'bilibili') {
-    return `https://player.bilibili.com/player.html?bvid=${encodeURIComponent(videoId)}&page=1&danmaku=0&high_quality=1`;
+    return bilibiliEmbedUrl(videoId);
   }
   return videoId;
 }
@@ -90,7 +95,16 @@ export function parseVideoUrl(rawInput: string): ParseResult {
     const parts = url.pathname.split('/').filter(Boolean);
     const id = parts[0] === 'video' ? (parts[1] ?? '') : '';
     if (!BV_ID.test(id)) return { ok: false, error: '只支持 BV 号链接，例如 bilibili.com/video/BV1xx411c7mu' };
-    return { ok: true, value: { provider: 'bilibili', videoId: id, embedUrl: embedUrlFor('bilibili', id), sourceUrl: sourceUrlFor('bilibili', id) } };
+    const rawPage = url.searchParams.get('p') ?? '1';
+    const page = Number(rawPage);
+    if (!/^[1-9][0-9]*$/.test(rawPage) || !Number.isSafeInteger(page)) {
+      return { ok: false, error: 'B 站分集编号必须为正整数' };
+    }
+    return { ok: true, value: {
+      provider: 'bilibili', videoId: id, bilibiliPage: page,
+      embedUrl: bilibiliEmbedUrl(id, page),
+      sourceUrl: sourceUrlFor('bilibili', id) + (page > 1 ? '?p=' + page : ''),
+    } };
   }
 
   if (host === 'b23.tv') {

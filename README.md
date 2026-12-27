@@ -55,7 +55,7 @@ npm run preview -- --port 4173 --host 127.0.0.1
 
 ## 内容维护
 
-1. **课程与剧集**：课程数据在 `src/data/courses.json`（课程 id、标题、分类、播放列表 ID、有序剧集）。当前内置三门课：Peter Rabbit 1 - Little Fox、零基础学绘画 Learn To Draw、西瓜宝宝学画画。
+1. **课程与剧集**：课程数据在 `src/data/courses.json`（课程 id、标题、分类、播放列表 ID、有序剧集）。当前内置四门课：Peter Rabbit 1 - Little Fox、零基础学绘画 Learn To Draw、西瓜宝宝学画画、绿色大森林（英语，B 站 24 集）。
 2. **同步播放列表**：在 GitHub → Actions → **Sync course playlist** 手动运行，填 `course_id` / `playlist_id` / `limit`，云端会抓取逐集数据写回 `courses.json` 并提交；本地也可用 `node scripts/sync-playlist.mjs --course <id> --playlist <PL...> --limit 201`（需要能访问 YouTube）。
 3. **临时添加视频**：家长中心 → 导入视频，每行一条 `链接 | 自定义标题`，选择分类、合集与共享范围。
 4. **顺序解锁与题库**：「课程管理」可关闭某门课的顺序解锁；主题练习在 `src/data/practice.ts` 维护，`npm test` 会校验分类、合集与剧集引用一致性。
