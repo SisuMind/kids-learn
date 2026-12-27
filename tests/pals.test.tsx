@@ -1,0 +1,110 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { PetView } from '../src/components/PetView';
+import { AppProvider } from '../src/state/AppContext';
+import { availableStars, createInitialState, createProfile, emptyDay, feedPet, wearCoat } from '../src/lib/engine';
+import { garden, selectPal, species, stageLabel, useHome, ownsHome } from '../src/lib/pals';
+import { clearPals, creditGroup, EVENT_PREFIX, PAL_KEY, publishPals, readEvents } from '../src/lib/palBridge';
+import { parseBackup, serializeBackup } from '../src/lib/storage';
+
+const day = '2026-12-27';
+function profile() {
+  const p = createProfile('学习者','fox',day);
+  p.days[day] = { ...emptyDay(day), starsEarned: 10 };
+  return p;
+}
+function storage() {
+  const s = Object.assign(Object.create(null), {
+    getItem(k: string) { return s[k] ?? null; },
+    setItem(k: string, value: string) { s[k] = value; },
+    removeItem(k: string) { delete s[k]; },
+  });
+  vi.stubGlobal('localStorage', s);
+}
+afterEach(() => vi.unstubAllGlobals());
+
+it('renders all eight companions and the mascot', () => {
+  storage();
+  const html = renderToStaticMarkup(<AppProvider><PetView /></AppProvider>);
+  for (const id of [...species, 'sisu']) expect(html).toContain('pals/' + id + '.svg');
+});
+
+it('retains legacy nicknames, growth and dates on switching without charging stars', () => {
+  const p = profile();
+  delete p.pet.species;
+  p.pet.careCount = 10;
+  const pine = selectPal(p, 'pine', day);
+  expect(stageLabel(pine.pet)).toBe('萌芽');
+  const cared = feedPet(pine, garden[0]!, day).profile;
+  const returned = selectPal(cared, 'fox', '2027-01-02');
+  expect(returned.pet).toMatchObject({ name:'小星',careCount:10,lastDecayDate:'2027-01-02' });
+  expect(availableStars(returned)).toBe(9);
+  expect(selectPal(returned, 'pine', '2027-01-03').pet.careCount).toBe(1);
+});
+
+it('charges once per child across all companions, never below zero', () => {
+  const p = wearCoat(profile(), 'aurora', day);
+  const next = wearCoat(selectPal(p,'rabbit',day), 'aurora', day);
+  expect(availableStars(next)).toBe(6);
+  expect(next.purchases).toHaveLength(1);
+  const other = createProfile('其他','cat',day);
+  expect(wearCoat(other,'aurora',day)).toBe(other);
+});
+
+it('preserves the wardrobe on import, drops consent and rejects unknown artwork', () => {
+  const state = createInitialState();
+  state.profiles = [{ ...selectPal(wearCoat(profile(),'berry',day), 'cat', day), sharePal: true }];
+  const raw = serializeBackup(state);
+  const restored = parseBackup(raw)!.profiles[0]!;
+  expect(restored.resting?.fox?.coat).toBe('berry');
+  expect(restored.sharePal).toBeUndefined();
+  expect(parseBackup(raw.replace('"species": "cat"', '"species": "../unknown"'))).toBeNull();
+});
+
+it('credits only the chosen child, observes the cap and ignores duplicate awards', () => {
+  const p = profile();
+  const event = { id: p.id, group:'sample', date:day };
+  expect(creditGroup(p,event,day)).toBe(p);
+  p.sharePal = true;
+  p.settings.dailyStarCap = 11;
+  expect(creditGroup(p,{...event,id:'other'},day)).toBe(p);
+  const earned = creditGroup(p,event,day);
+  expect(availableStars(earned)).toBe(11);
+  expect(creditGroup(earned,event,day)).toBe(earned);
+  expect(availableStars(creditGroup(earned,{...event,group:'again'},day))).toBe(11);
+});
+
+it('publishes only opted-in summaries and acknowledges saved events', () => {
+  storage();
+  const state = createInitialState();
+  const p = profile();
+  p.sharePal = true;
+  state.profiles.push(p);
+  publishPals(state);
+  const raw = localStorage.getItem(PAL_KEY)!;
+  expect(JSON.parse(raw)).toHaveLength(1);
+  expect(raw).not.toContain(p.name);
+  const event = {id:p.id,group:'abc',date:day};
+  localStorage.setItem(EVENT_PREFIX+p.id+':abc', JSON.stringify(event));
+  expect(readEvents()).toEqual([event]);
+  state.profiles[1] = creditGroup(p,event,day);
+  publishPals(state);
+  expect(readEvents()).toEqual([]);
+  clearPals();
+  expect(localStorage.getItem(PAL_KEY)).toBeNull();
+});
+
+it('restores a saved goal and never charges twice after a backup round trip', () => {
+  const state = createInitialState();
+  const p = state.profiles[0]!;
+  p.goal = 'garden';
+  p.days[day] = { ...emptyDay(day), starsEarned: 20 };
+  const restored = parseBackup(serializeBackup(state))!.profiles[0]!;
+  expect(restored.goal).toBe('garden');
+  state.profiles[0] = useHome(restored, 'garden', day);
+  const owned = parseBackup(serializeBackup(state))!.profiles[0]!;
+  expect(owned.goal).toBeUndefined();
+  expect(ownsHome(owned, 'garden')).toBe(true);
+  expect(useHome(owned, 'garden', day).purchases).toHaveLength(1);
+  expect(availableStars(owned)).toBe(0);
+});

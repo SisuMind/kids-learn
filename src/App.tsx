@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AppProvider, useApp } from './state/AppContext';
 import { availableStars, completeWatch, isUnlocked, nextEpisode, settleQuiz } from './lib/engine';
 import type { QuizResult, VideoItem } from './types';
@@ -7,6 +7,7 @@ import { KidHome } from './components/KidHome';
 import { VideoLibrary } from './components/VideoLibrary';
 import { VideoPlayer } from './components/VideoPlayer';
 import { QuizView } from './components/QuizView';
+import { PetArt } from './components/PetArt';
 import { PetView } from './components/PetView';
 import { GrowthView } from './components/GrowthView';
 import { ParentCenter } from './components/ParentCenter';
@@ -14,10 +15,12 @@ import { ParentCenter } from './components/ParentCenter';
 type Tab = 'home' | 'library' | 'pet' | 'growth' | 'parent';
 type Focus = { kind: 'video' | 'quiz'; videoId: string } | null;
 
+const avatars = { fox: '🦊', bear: '🐻', owl: '🦉', cat: '🐱', rabbit: '🐰' };
+
 const tabs: Array<{ id: Tab; label: string; icon: string }> = [
   { id: 'home', label: '今日', icon: 'home' },
   { id: 'library', label: '视频库', icon: 'library' },
-  { id: 'pet', label: '宠物', icon: 'paw' },
+  { id: 'pet', label: '伙伴', icon: 'paw' },
   { id: 'growth', label: '成长', icon: 'growth' },
   { id: 'parent', label: '家长', icon: 'parent' },
 ];
@@ -33,10 +36,11 @@ function Shell() {
   const day = profile.days[date];
   const stars = availableStars(profile);
 
-  function showToast(msg: string) {
-    setToast(msg);
-    window.setTimeout(() => setToast(''), 2600);
-  }
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(''), 2600);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
 
   function openVideo(video: VideoItem) {
     if (!isUnlocked(profile, catalog, video)) return;
@@ -52,7 +56,8 @@ function Shell() {
   function handleWatch(video: VideoItem) {
     const outcome = completeWatch(profile, video, date);
     updateProfile(() => outcome.profile);
-    showToast(outcome.awardedStars > 0 ? `得到 ${outcome.awardedStars} 颗星！` : '今天已经领过这颗星啦');
+    setToast(outcome.awardedStars > 0 ? `得到 ${outcome.awardedStars} 颗星！`
+      : outcome.alreadyDone ? '今天已经领过这颗星啦' : '已记录观看，今天的星星已领满啦');
   }
 
   function handleQuizFinish(video: VideoItem, answers: number[]): QuizResult {
@@ -75,32 +80,52 @@ function Shell() {
     <div className={`app ${focus ? 'in-focus' : ''}`}>
       <header className="topbar wrap">
         <button type="button" className="brand" onClick={() => navigate('home')} aria-label="回到今日">
-          <span className="brand-mark"><Icon name="star" size={20} /></span>
+          <img src={import.meta.env.BASE_URL + 'star.svg'} alt="" width="42" height="42" />
           <span>星星学堂</span>
         </button>
+      {!focus && (
+        <nav className="tabbar" aria-label="主导航">
+          {tabs.map((t) => (
+            <button key={t.id} type="button" className={`tab ${tab === t.id ? 'active' : ''}`} onClick={() => navigate(t.id)} aria-current={tab === t.id ? 'page' : undefined}>
+              <Icon name={t.icon} size={21} />
+              <span>{t.label}</span>
+            </button>
+          ))}
+        </nav>
+      )}
+
         <div className="topbar-right">
           <span className="star-badge" aria-label={`可用星星 ${stars}`}><Icon name="star" /> {stars}</span>
           <div className="profile-switch">
             <button type="button" className="profile-chip" onClick={() => setProfileMenu((v) => !v)} aria-expanded={profileMenu}>
-              <span className="avatar-dot small">{profile.avatar.slice(0, 1).toUpperCase()}</span>{profile.name}
+              <span className="avatar-dot small">{avatars[profile.avatar]}</span>{profile.name}
             </button>
             {profileMenu && (
               <div className="profile-menu" role="menu">
                 {state.profiles.map((p) => (
-                  <button key={p.id} type="button" role="menuitem" className={p.id === profile.id ? 'active' : ''} onClick={() => { setActiveProfile(p.id); setProfileMenu(false); }}>
-                    <span className="avatar-dot small">{p.avatar.slice(0, 1).toUpperCase()}</span> {p.name}
+                  <button key={p.id} type="button" role="menuitem" className={p.id === profile.id ? 'active' : ''} onClick={() => {
+                    if (p.id !== profile.id) {
+                      setToast('');
+                      navigate('home');
+                      setActiveProfile(p.id);
+                    } else {
+                      setProfileMenu(false);
+                    }
+                  }}>
+                    <span className="avatar-dot small">{avatars[p.avatar]}</span> {p.name}
                   </button>
                 ))}
               </div>
             )}
           </div>
-          <button type="button" className="btn tiny outline desktop-only" onClick={() => navigate('parent')}><Icon name="lock" size={15} /> 家长</button>
+
         </div>
       </header>
 
       <main className="main wrap">
         {focusVideo && focus?.kind === 'video' ? (
           <VideoPlayer
+            key={focusVideo.id + date}
             video={focusVideo}
             watched={Boolean(day?.watchedVideoIds.includes(focusVideo.id))}
             hasQuiz={focusVideo.quiz.length > 0}
@@ -117,7 +142,7 @@ function Shell() {
         ) : focusVideo && focus?.kind === 'quiz' ? (
           <QuizView
             video={focusVideo}
-            onBack={() => setFocus(null)}
+            onBack={() => navigate('home')}
             onGoPet={() => navigate('pet')}
             onFinish={(answers) => handleQuizFinish(focusVideo, answers)}
           />
@@ -134,17 +159,10 @@ function Shell() {
         )}
       </main>
 
-      {!focus && (
-        <nav className="tabbar" aria-label="主导航">
-          {tabs.map((t) => (
-            <button key={t.id} type="button" className={`tab ${tab === t.id ? 'active' : ''}`} onClick={() => navigate(t.id)} aria-current={tab === t.id ? 'page' : undefined}>
-              <Icon name={t.icon} size={21} />
-              <span>{t.label}</span>
-            </button>
-          ))}
-        </nav>
-      )}
-
+      {!focus && !profile.hidePal && (tab === 'library' || tab === 'growth') &&
+        <button className="pal-dock" aria-label={'去极光森林看' + profile.pet.name} onClick={() => navigate('pet')}>
+          <PetArt pet={profile.pet} size={58}/>
+        </button>}
       {toast && <div className="toast" role="status"><Icon name="star" /> {toast}</div>}
     </div>
   );

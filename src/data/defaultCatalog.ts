@@ -1,3 +1,5 @@
+import { provisions } from '../lib/pals';
+import { practice } from './practice';
 import type { Catalog, Collection, VideoItem } from '../types';
 import coursesJson from './courses.json';
 
@@ -40,7 +42,7 @@ const videos: VideoItem[] = courses.flatMap((c) =>
     visibility: 'shared' as const,
     episode: i + 1,
     durationSec: ep.durationSec,
-    quiz: [],
+    quiz: practice(c.id, i),
   })),
 );
 
@@ -55,12 +57,5 @@ export const defaultCatalog: Catalog = {
   ],
   collections,
   videos,
-  shop: [
-    { id: 'water', name: '清泉水', price: 1, water: 25, food: 0, mood: 2, description: '给宠物解解渴', icon: 'water' },
-    { id: 'milk', name: '蓝莓牛奶', price: 2, water: 16, food: 10, mood: 5, description: '甜甜的一点心意', icon: 'milk' },
-    { id: 'apple', name: '苹果片', price: 2, water: 4, food: 26, mood: 4, description: '脆脆的健康小食', icon: 'apple' },
-    { id: 'sandwich', name: '森林三明治', price: 3, water: 0, food: 42, mood: 6, description: '吃饱才有力气玩', icon: 'sandwich' },
-    { id: 'fish', name: '小鱼干', price: 4, water: 0, food: 34, mood: 16, description: '宠物最爱的奖励', icon: 'fish' },
-    { id: 'cake', name: '星星蛋糕', price: 7, water: 0, food: 50, mood: 28, description: '庆祝大进步', icon: 'cake' },
-  ],
+  shop: provisions,
 };

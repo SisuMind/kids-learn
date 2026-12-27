@@ -1,0 +1,192 @@
+:root {
+  --bg:#fffaf0; --ink:#2f345e; --muted:#626780; --line:#ebe5d9;
+  --blue:#5946cc; --blue-soft:#f0edff; --mint:#57d59a; --teal:#137d73;
+  --radius:24px; --focus:0 0 0 4px #ec9729;
+}
+body { font-family: ui-rounded,"Arial Rounded MT Bold","PingFang SC","Microsoft YaHei",sans-serif; }
+button { touch-action:manipulation }
+button:active:not(:disabled) { transform:translateY(2px) }
+button:focus-visible { outline:3px solid #d67600; outline-offset:3px }
+.wrap { max-width:1136px; padding-inline:24px }
+.topbar { min-height:84px; border:0 }
+.brand { font-size:24px; color:var(--ink); letter-spacing:1px; white-space:nowrap; gap:6px }
+.brand img { transform:rotate(-10deg) }
+.profile-chip,.star-badge { min-height:44px; background:white; box-shadow:0 3px #eee6d7; border:2px solid var(--line) }
+.profile-chip { max-width:150px; overflow-wrap:anywhere; line-height:1.2 }
+.profile-chip::after { content:'▾'; color:var(--muted) }
+.avatar-dot.small { width:30px; height:30px; font-size:21px; background:#ffebcd; border:0; flex:none }
+.star-badge { color:#854b0c; background:#fff3cb; border-color:#ffdf8e; box-shadow:0 3px #ffe4a9 }
+.tabbar { margin:0; background:transparent; border:none; gap:4px }
+.tab { flex:auto; white-space:nowrap; font-size:16px; color:#555875; padding:10px 15px }
+.tab:hover,.chip:hover:not(.active) { background:var(--blue-soft); color:var(--blue) }
+.tab.active,.tab.active:hover { color:white; background:var(--blue); box-shadow:0 4px #4236a3 }
+.tab.active svg { fill:#ffffff30 }
+.main { padding-top:10px }
+.card,.mission,.quiz-card,.result-card,.complete-card { box-shadow:0 5px 0 #ede7d8; border:2px solid var(--line); border-radius:var(--radius); background:white }
+.btn,.chip { border-radius:16px; min-height:44px }
+.btn.primary { box-shadow:0 4px #40329e }
+.btn.primary:hover { background:#4836b9 }
+.btn.primary:active { box-shadow:0 2px #40329e }
+.actions .primary svg { fill:currentColor }
+.meadow { position:relative; overflow:hidden; border-radius:32px; background:#c0effd url('../assets/meadow.webp') center/100% 100% no-repeat; aspect-ratio:3; box-shadow:0 6px #dfedc2; display:flex; align-items:center }
+.welcome { width:51%; padding:2% 0 4% 5%; overflow-wrap:anywhere }
+.streak { background:#fffbed; font-size:15px; padding:7px 15px; border:0; border-radius:50px; font-weight:800; color:#97501c; box-shadow:0 3px #acdee8 }
+.welcome h1 { font-size:clamp(30px,4vw,50px); font-weight:900; margin:14px 0 5px; color:#263962; text-shadow:0 3px #ffffff90 }
+.welcome p { font-size:clamp(15px,1.7vw,19px); color:#375875; font-weight:600 }
+.journey { width:83%; max-width:350px; margin-top:22px }
+.journey div,.mission-title,.review { display:flex; align-items:center; justify-content:space-between }
+.journey strong { font-size:18px; color:#4737b5 }
+progress { width:100%; height:17px; border-radius:20px; border:3px solid white; overflow:hidden; background:#98d6e7; appearance:none; display:block; margin-top:6px }
+progress::-webkit-progress-bar { background:#98d6e7 }
+progress::-webkit-progress-value { background:linear-gradient(#8f7cfb,#6756e2); border-radius:20px; transition:width .4s }
+progress::-moz-progress-bar { background:#6756e2 }
+.mission-title { margin:30px 0 14px }
+.mission-title h2 { font-size:25px; font-weight:850 }
+.mission-title>span { display:flex; gap:5px; align-items:center; font-weight:700; color:#815316 }
+.mission-title svg { fill:#ffce36; stroke:#df9424 }
+.review { margin-bottom:16px; padding:12px 18px; gap:10px; flex-wrap:wrap }
+.missions,.shortcuts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px }
+.mission { display:flex; align-items:stretch; gap:5%; padding:18px; min-width:0 }
+.sticker { flex:none; width:37%; min-height:160px; border-radius:19px; display:grid; place-items:center; position:relative; background:radial-gradient(ellipse 90% 40% at 22% 110%,#87db9d 99%,transparent),radial-gradient(ellipse 75% 35% at 85% 100%,#a8ecad 99%,transparent),linear-gradient(150deg,#bfe9ff,#e1f7ff) }
+.sticker.art { background:radial-gradient(ellipse 85% 45% at 88% 110%,#ffbf9d 99%,transparent),radial-gradient(ellipse 80% 35% at 10% 100%,#ffdaa3 99%,transparent),linear-gradient(140deg,#ffe7b2,#fff1e2) }
+.sticker::before,.sticker::after { content:'✦'; position:absolute; color:white; left:10%; top:8%; font-size:26px }
+.sticker::after { left:auto; right:10%; top:60%; font-size:19px }
+.sticker span { font-size:clamp(65px,7.5vw,92px); line-height:1.1; transform:rotate(-9deg); filter:drop-shadow(0 4px 0 #ffffffb0) }
+.lesson { flex:1; min-width:0; display:flex; flex-direction:column; align-items:flex-start; justify-content:center }
+.lesson-meta { color:#28659e; font-size:14px; font-weight:800 }
+.art + .lesson .lesson-meta { color:#aa511d }
+.lesson h3 { margin:6px 0 4px; font-size:21px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere }
+.lesson small,.shortcuts small { color:var(--muted); font-size:14px }
+.actions { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:14px 0 5px }
+.actions .btn { min-width:125px; border-radius:50px }
+.again { background:none; border:0; padding:0 3px; font-size:14px; font-weight:700; color:var(--blue); min-height:44px }
+.complete { border-color:#8ed8ae; box-shadow:0 5px #d1efdd }
+.complete b { color:#13714c }
+.shortcuts { margin-top:24px }
+.shortcuts button { border:2px solid #c3ebd5; box-shadow:0 4px #d3eddb; padding:8px 20px; border-radius:22px; background:#e5faef; display:flex; align-items:center; gap:14px; text-align:left }
+.shortcuts button+button { background:#f0ebff; border-color:#dfd5ff; box-shadow:0 4px #e7dffd }
+.shortcuts b,.shortcuts small { display:block }
+.shortcuts b { font-size:19px }
+.shortcuts i { margin-left:auto; font:30px sans-serif }
+.trophy { font-size:45px; width:76px; text-align:center }
+.video-grid { grid-template-columns:repeat(auto-fill,minmax(min(240px,100%),1fr)) }
+.video-card { overflow-wrap:anywhere }
+.video-thumb { width:100%; background:linear-gradient(145deg,#bde9ff,#c9c5ff) }
+.video-card h3 { display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden }
+.pet-stage-art { background:#e1f9fe }
+.toast { width:max-content; max-width:92vw }
+.row.gap,.section-head { flex-wrap:wrap }
+@media (prefers-reduced-motion:no-preference) {
+  .mission,.shortcuts button,.video-card { transition:transform .2s }
+  .pet-stage-art .pal-art { animation:bob 3s ease-in-out infinite }
+  .result-stars,.complete .sticker span { animation:pop .45s ease-out }
+  @keyframes bob { 50% { transform:translateY(-6px) } }
+  @keyframes pop { 50% { transform:scale(1.12) rotate(-6deg) } }
+}
+@media (min-width:821px) and (max-width:1030px) {
+  .tab { padding-inline:8px; font-size:14px }
+  .brand { font-size:19px }
+  .topbar-right { gap:5px }
+  .profile-chip { max-width:112px }
+}
+@media (max-width:820px) {
+  .wrap { padding-inline:16px }
+  .topbar { min-height:68px }
+  .brand { font-size:20px }
+  .tabbar { background:white; border-top:1px solid var(--line); padding:7px 5px calc(8px + env(safe-area-inset-bottom)) }
+  .tab { flex:1; font-size:12px; padding:5px 0; border-radius:15px }
+  .meadow { min-height:226px }
+  .welcome { padding-left:4% }
+  .welcome h1 { margin-top:8px }
+  .journey { margin-top:12px }
+  .missions { grid-template-columns:1fr; gap:14px }
+  .mission { padding:14px }
+  .sticker { min-height:135px }
+  .shortcuts { gap:12px }
+  .shortcuts button { padding:8px; gap:4px }
+  .shortcuts i { display:none }
+}
+@media (max-width:620px) {
+  .wrap { padding-inline:12px }
+  .main { padding-top:4px }
+  .brand { font-size:17px; gap:4px; letter-spacing:0 }
+  .brand img { width:32px; height:32px }
+  .profile-chip,.star-badge { padding:4px 7px; gap:3px; font-size:14px; min-height:39px }
+  .profile-chip { max-width:110px }
+  .topbar-right { gap:6px }
+  .meadow { aspect-ratio:auto; min-height:clamp(185px,46vw,240px); background-size:auto 100%; background-position:71% center; border-radius:22px }
+  .meadow::before { content:''; position:absolute; inset:0; background:linear-gradient(90deg,#c4f0ff 0%,#c4f0ffed 34%,transparent 56%) }
+  .welcome { width:53%; position:relative; padding:15px 0 22px 4% }
+  .welcome h1 { font-size:clamp(20px,5.4vw,30px); margin:12px 0 0 }
+  .welcome p { display:none }
+  .streak { padding:6px 9px; font-size:12px }
+  .journey { font-size:13px; margin-top:14px; width:92% }
+  .journey strong { font-size:14px }
+  .mission-title { margin:22px 0 10px }
+  .mission-title h2 { font-size:20px }
+  .mission-title>span { font-size:13px }
+  .mission { padding:11px; gap:4%; border-radius:20px }
+  .sticker { width:32%; border-radius:14px }
+  .sticker span { font-size:clamp(44px,14vw,68px) }
+  .lesson h3 { font-size:17px; margin:3px 0 }
+  .lesson-meta,.lesson small,.shortcuts small { font-size:12px }
+  .actions { margin-top:8px; gap:4px }
+  .actions .btn { min-width:0; padding:7px 12px; font-size:14px }
+  .shortcuts button { flex-direction:column; text-align:center; padding:10px 3px }
+  .shortcuts b { font-size:16px }
+  .shortcuts svg,.trophy { height:56px; font-size:34px }
+  .shortcuts { margin-top:18px }
+}
+.storage-warning { background:#ffedc2; color:#823508; padding:12px; text-align:center; font-weight:700 }
+@media(max-width:420px) {
+  .topbar { gap:4px }
+  .profile-chip { max-width:98px }
+  .tabbar { width:100% }
+}
+.update-app { position:fixed; right:12px; bottom:calc(86px + env(safe-area-inset-bottom)); z-index:50; box-shadow:0 4px 12px #33266c24; color:var(--blue) }
+.quiz-card,.result-card { width:100%; margin-inline:auto }
+.quiz-option.is-correct,.quiz-option.is-wrong { opacity:1 }
+
+/* Sisu Pals */
+.forest-head,.forest-finish,.pal-name { display:flex; align-items:center; gap:12px }
+.forest-head { padding:14px 22px; border-radius:24px; background:linear-gradient(105deg,#cff6df,#e4f3ff) }
+.forest-head h1 { font-size:25px }
+.forest-finish { margin:20px auto 0; border:2px solid #edcf80; background:#fff3cb; border-radius:22px; padding:6px 16px; overflow-wrap:anywhere }
+.pal-grid { display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); gap:9px; margin-bottom:12px }
+.pal-grid button { padding:5px 2px 9px; display:grid; justify-items:center; background:#fff9eb; border:2px solid transparent; border-radius:18px; font-size:15px }
+.pal-grid button[aria-pressed=true] { background:#e5f9f1; border-color:#238576; box-shadow:0 3px #c0e9d7 }
+.pal-grid img { width:100%; max-width:99px; aspect-ratio:1 }
+.pal-grid small { font-size:12px; color:var(--muted); overflow-wrap:anywhere; max-width:100%; min-width:0 }
+.pal-art { position:relative; display:inline-grid; place-items:center; flex:none; max-width:100% }
+.pet-stage-art { padding:10px 0; overflow-wrap:anywhere; text-align:center }
+.pet-info,.pal-name input { min-width:0 }
+.pal-name input { flex:1; width:100% }
+.pal-dock { position:fixed; bottom:22px; right:max(14px,calc((100vw - 1300px)/2)); background:white; border:2px solid #99dfc2; border-radius:50%; display:grid; padding:2px; box-shadow:0 4px 10px #42535c21; z-index:10 }
+@media(max-width:1270px) {
+  .pal-dock { position:sticky; margin:0 12px 14px auto; bottom:calc(78px + env(safe-area-inset-bottom)) }
+  .app:has(.pal-dock) .main { padding-bottom:14px }
+  .app:has(.pal-dock) { padding-bottom:calc(78px + env(safe-area-inset-bottom)) }
+}
+@media(max-width:850px) { .pal-grid { grid-template-columns:repeat(4,minmax(0,1fr)) } }
+@media(max-width:480px) {
+  .pal-grid { gap:5px }
+  .pal-grid small { font-size:10px }
+  .forest-head { padding:10px }
+  .forest-head p { font-size:14px }
+  .forest-head h1 { font-size:21px }
+  .shortcuts .pal-art { width:56px!important; height:56px!important }
+}
+@media(prefers-reduced-motion:no-preference) {
+  .pal-dock:hover .pal-art,.pal-grid button:hover img { transform:rotate(-7deg) }
+  .forest-finish .pal-art { animation:pop .6s ease-out }
+}
+
+.home-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr)); gap:14px; margin-top:16px }
+.home-tile { display:grid; gap:8px; align-content:start; text-align:center; padding:10px; border-radius:20px; background:#fff9ed }
+.home-tile>div { height:118px; border-radius:15px }
+.scene-meadow { background:#c5ebff url('../assets/field.svg') center/cover }
+.scene-garden { background:#e3f3c4 url('../assets/garden.svg') center/cover }
+.scene-cabin { background:#ffeda0 url('../assets/cabin.svg') center/cover }
+.scene-lights { background:#24346e url('../assets/lights.svg') center/cover }
+.pet-stage-art .scene-label,.pet-stage-art>b { background:#fffdf1ea; padding:3px 14px; border-radius:16px }
+.saving-goal { margin-block:12px; background:#edf9f3; padding:14px; border-radius:14px }

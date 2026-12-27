@@ -13,26 +13,30 @@ const PAGE_SIZE = 24;
 export function VideoLibrary({ onOpenVideo }: VideoLibraryProps) {
   const { catalog, profile } = useApp();
   const [categoryId, setCategoryId] = useState<string>('all');
-  const courses = useMemo(
-    () => catalog.collections.filter((c) => categoryId === 'all' || c.categoryId === categoryId),
-    [catalog.collections, categoryId],
-  );
+  const byId = useMemo(() => new Map(catalog.videos.map(v => [v.id, v])), [catalog.videos]);
+  const courses = useMemo(() => {
+    const listed = new Set(catalog.collections.flatMap(c => c.videoIds));
+    const loose = catalog.videos.filter(v => !listed.has(v.id) && (categoryId === 'all' || v.categoryId === categoryId));
+    const filtered = catalog.collections.filter(c => categoryId === 'all' || c.categoryId === categoryId);
+    if (loose.length) filtered.push({ id: 'loose', title: '单独添加的视频', videoIds: loose.map(v => v.id) });
+    return filtered;
+  }, [catalog, categoryId]);
   const [courseId, setCourseId] = useState<string>(courses[0]?.id ?? '');
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
-  const course = catalog.collections.find((c) => c.id === courseId) ?? courses[0];
+  const course = courses.find((c) => c.id === courseId) ?? courses[0];
   const episodes = useMemo(() => {
     if (!course) return [];
     return course.videoIds
-      .map((id) => catalog.videos.find((v) => v.id === id))
+      .map((id) => byId.get(id))
       .filter((v): v is VideoItem => Boolean(v));
-  }, [course, catalog.videos]);
+  }, [course, byId]);
 
   return (
     <div className="page-stack">
       <section className="card">
         <div className="section-head"><h2><Icon name="library" /> 我的课程</h2></div>
-        <p className="muted small">每门课按顺序解锁：看完当前这一集，下一集才会打开。</p>
+        <p className="muted small">带锁的课程，看完一集就能解锁下一集。</p>
         <div className="chip-row" role="group" aria-label="按分类筛选">
           <button type="button" className={`chip ${categoryId === 'all' ? 'active' : ''}`} onClick={() => { setCategoryId('all'); setVisibleCount(PAGE_SIZE); }}>全部</button>
           {catalog.categories.map((c) => (
@@ -58,7 +62,7 @@ export function VideoLibrary({ onOpenVideo }: VideoLibraryProps) {
 
       <section className="card">
         <div className="section-head">
-          <h2>{course?.title ?? '课程'}</h2>
+          <h2>{course?.title ?? '这个分类还没有课程'}</h2>
           {course && <span className="pill">{courseProgress(profile, course).completed} / {course.videoIds.length}</span>}
         </div>
         {course?.description && <p className="muted small">{course.description}</p>}

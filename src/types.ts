@@ -1,3 +1,5 @@
+import type { PalProfile, ShopItem } from './vendor/pals/index.js';
+export type { Species, Coat, PetState, PurchaseRecord, ShopItem } from './vendor/pals/index.js';
 export type Provider = 'youtube' | 'bilibili' | 'mp4';
 export type QuizType = 'single' | 'boolean';
 
@@ -47,17 +49,6 @@ export interface Collection {
   sequential?: boolean;
 }
 
-export interface ShopItem {
-  id: string;
-  name: string;
-  price: number;
-  water: number;
-  food: number;
-  mood: number;
-  description: string;
-  icon: 'water' | 'milk' | 'apple' | 'sandwich' | 'fish' | 'cake';
-}
-
 export interface Catalog {
   version: number;
   categories: Category[];
@@ -70,6 +61,7 @@ export interface TaskSettings {
   videosPerDay: number;
   quizPerDay: number;
   dailyStarCap: number;
+  dailyMinutes?: number;
 }
 
 export interface DailyRecord {
@@ -77,6 +69,7 @@ export interface DailyRecord {
   watchedVideoIds: string[];
   quizVideoIds: string[];
   starsEarned: number;
+  playerSeconds?: number;
 }
 
 export interface VideoProgress {
@@ -93,23 +86,7 @@ export interface WrongItem {
   dueDate: string;
 }
 
-export interface PetState {
-  name: string;
-  water: number;
-  food: number;
-  mood: number;
-  careCount: number;
-  lastDecayDate: string;
-  bornDate: string;
-}
-
-export interface PurchaseRecord {
-  date: string;
-  itemId: string;
-  price: number;
-}
-
-export interface Profile {
+export interface Profile extends PalProfile {
   id: string;
   name: string;
   avatar: 'fox' | 'bear' | 'owl' | 'cat' | 'rabbit';
@@ -118,10 +95,9 @@ export interface Profile {
   days: Record<string, DailyRecord>;
   videos: Record<string, VideoProgress>;
   wrongQueue: WrongItem[];
-  pet: PetState;
+  hidePal?: boolean;
   studyDays: string[];
   badges: Record<string, string>;
-  purchases: PurchaseRecord[];
 }
 
 export interface AppState {

@@ -195,8 +195,49 @@ describe('pet and growth', () => {
     expect(nextEpisode(defaultCatalog, first)?.id).toBe(second.id);
     expect(courseProgress(afterFirst, course).completed).toBe(1);
 
-    const tasks = chooseDailyTasks(afterFirst, defaultCatalog, D);
+    expect(chooseDailyTasks(afterFirst, defaultCatalog, D)).toEqual(chooseDailyTasks(profile, defaultCatalog, D));
+    afterFirst.settings.videosPerDay = 3;
+    const tasks = chooseDailyTasks(afterFirst, defaultCatalog, '2026-12-27');
     expect(tasks.watch).toContain(second.id);
     expect(tasks.watch).not.toContain(course.videoIds[2]);
+  });
+});
+
+describe('daily plan stability', () => {
+  it('retains the planned quiz and both completed steps after reload', () => {
+    const catalog = { ...defaultCatalog, collections: [], videos: [quizVideo] };
+    const initial = createProfile('测试', 'fox', D);
+    const plan = { watch: [quizVideo.id], quiz: [quizVideo.id] };
+    const watched = completeWatch(initial, quizVideo, D).profile;
+    expect(chooseDailyTasks(watched, catalog, D)).toEqual(plan);
+    const finished = settleQuiz(watched, quizVideo, [0, 0, 0], D)!.profile;
+    expect(chooseDailyTasks(JSON.parse(JSON.stringify(finished)), catalog, D)).toEqual(plan);
+    expect(finished.days[D]?.watchedVideoIds).toEqual(plan.watch);
+    expect(finished.days[D]?.quizVideoIds).toEqual(plan.quiz);
+  });
+
+  it('keeps the same plan through extra episodes and advances past them tomorrow', () => {
+    const initial = createProfile('测试', 'fox', D);
+    const plan = chooseDailyTasks(initial, defaultCatalog, D);
+    let p = initial;
+    for (const id of [...plan.watch, nextEpisode(defaultCatalog, video)!.id]) {
+      p = completeWatch(p, defaultCatalog.videos.find((v) => v.id === id)!, D).profile;
+    }
+    expect(chooseDailyTasks(p, defaultCatalog, D)).toEqual(plan);
+    const tomorrow = chooseDailyTasks(p, defaultCatalog, '2026-12-27');
+    expect(tomorrow.watch[0]).toBe(defaultCatalog.collections[2]!.videoIds[0]);
+    p.settings.videosPerDay = 3;
+    expect(chooseDailyTasks(p, defaultCatalog, '2026-12-27').watch)
+      .toContain(defaultCatalog.collections[0]!.videoIds[2]);
+  });
+
+  it('preserves replay order today and prioritizes fewer views tomorrow', () => {
+    const catalog = { ...defaultCatalog, collections: [], videos: [video, quizVideo] };
+    let p = createProfile('测试', 'fox', D);
+    p.settings.videosPerDay = 1;
+    for (const v of catalog.videos) p = completeWatch(p, v, '2026-12-25').profile;
+    p = completeWatch(p, video, D).profile;
+    expect(chooseDailyTasks(p, catalog, D).watch).toEqual([video.id]);
+    expect(chooseDailyTasks(p, catalog, '2026-12-27').watch).toEqual([quizVideo.id]);
   });
 });

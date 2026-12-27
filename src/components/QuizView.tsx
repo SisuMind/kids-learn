@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { QuizResult, VideoItem } from '../types';
 import { Icon } from './Icons';
 
@@ -24,6 +24,7 @@ export function QuizView({ video, onFinish, onBack, onGoPet }: QuizViewProps) {
   const [chosen, setChosen] = useState<number | null>(null);
   const [result, setResult] = useState<QuizResult | null>(null);
   const q = video.quiz[index];
+  useEffect(() => () => window.speechSynthesis?.cancel(), [index, result]);
 
   if (result) {
     return (
@@ -34,7 +35,7 @@ export function QuizView({ video, onFinish, onBack, onGoPet }: QuizViewProps) {
         </div>
         <div className="result-card">
           <div className="result-stars" aria-label={`获得 ${result.awardedStars} 颗星`}>
-            {[0, 1, 2].map((i) => (
+            {[0, 1].map((i) => (
               <Icon key={i} name="star" size={42} className={i < result.awardedStars ? 'star-on' : 'star-off'} />
             ))}
           </div>
@@ -42,10 +43,10 @@ export function QuizView({ video, onFinish, onBack, onGoPet }: QuizViewProps) {
           <p className="muted">
             {result.awardedStars > 0
               ? `真棒！又得到 ${result.awardedStars} 颗星星。`
-              : '这次没有新增小测星星，答错的题明天会再来找你，再试一次可以补星哦。'}
+              : result.correct === result.total ? '全部答对啦！今天没有新增奖励。' : '答错的题明天会再来找你。'}
           </p>
           <div className="row gap">
-            <button type="button" className="btn primary big" onClick={onGoPet}><Icon name="paw" /> 去喂宠物</button>
+            <button type="button" className="btn primary big" onClick={onGoPet}><Icon name="paw" /> 去看伙伴</button>
             <button type="button" className="btn outline big" onClick={onBack}>回到今日</button>
           </div>
         </div>
@@ -89,7 +90,7 @@ export function QuizView({ video, onFinish, onBack, onGoPet }: QuizViewProps) {
         <div className="quiz-progress"><span style={{ width: `${((index + (chosen === null ? 0 : 1)) / video.quiz.length) * 100}%` }} /></div>
         <div className="quiz-head">
           <span className="pill soft">{q.type === 'boolean' ? '判断' : '选择'}</span>
-          <button type="button" className="btn tiny ghost" onClick={() => readAloud(q.prompt)} aria-label="朗读题目">
+          <button type="button" className="btn tiny ghost" onClick={() => readAloud([q.prompt, ...q.options].join('。'))} aria-label="朗读题目">
             <Icon name="book" size={17} /> 读题
           </button>
         </div>

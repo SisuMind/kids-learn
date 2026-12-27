@@ -1,72 +1,142 @@
 import { useState } from 'react';
 import { useApp } from '../state/AppContext';
-import { availableStars, feedPet, petStage } from '../lib/engine';
+import { availableStars, feedPet, wearCoat } from '../lib/engine';
+import { carePreview, homes, homeIds, ownsHome, useHome, coatIds, coats, garden, isPlant, ownsCoat, pals, selectPal, species, stageLabel } from '../lib/pals';
+import type { Coat, ShopItem } from '../types';
 import { Icon } from './Icons';
-import { PetArt } from './PetArt';
+import { palImage, PetArt } from './PetArt';
 
 export function PetView() {
   const { profile, catalog, date, updateProfile } = useApp();
+  const { pet } = profile;
+  const active = pet.species ?? 'fox';
   const [message, setMessage] = useState('');
+  const [name, setName] = useState(pet.name);
+  const [preview, setPreview] = useState<Coat | null>(null);
+  const colour = preview ?? pet.coat ?? 'classic';
+  const price = ownsCoat(profile, colour) ? 0 : coats[colour].price;
   const stars = availableStars(profile);
-  const stage = petStage(profile.pet.careCount);
-  const mood = profile.pet.mood >= 65 ? 'happy' : profile.pet.mood >= 35 ? 'ok' : 'sad';
-  const nextStageAt = profile.pet.careCount < 3 ? 3 : profile.pet.careCount < 10 ? 10 : profile.pet.careCount < 25 ? 25 : null;
-
-  function buy(itemId: string) {
-    const item = catalog.shop.find((s) => s.id === itemId);
-    if (!item) return;
-    const outcome = feedPet(profile, item, date);
-    if (!outcome.ok) {
-      setMessage(outcome.reason ?? '暂时不能投喂');
-      return;
-    }
-    updateProfile(() => outcome.profile);
-    setMessage(`给「${profile.pet.name}」喂了${item.name}，真贴心！`);
+  const home = profile.home ?? 'meadow';
+  const goal = profile.goal;
+  const plant = isPlant(active);
+  const next = [3, 10, 25].find(n => n > pet.careCount);
+  function care(item: ShopItem) {
+    const { reason } = carePreview(profile, item, date);
+    if (reason) { setMessage(reason); return; }
+    updateProfile(p => feedPet(p, item, date).profile);
+    setPreview(null);
+    setMessage(`${pet.name}收到了${item.name}，谢谢你！`);
   }
-
   return (
     <div className="page-stack">
+      <div className="forest-head">
+        <img src={palImage('sisu')} width="74" height="74" alt="松树精灵 Sisu" />
+        <div><h1>极光森林</h1><p>我是 Sisu。选一位伙伴，和你一起长大吧！</p></div>
+      </div>
+      <section className="card">
+        <h2>我的伙伴</h2>
+        <div className="pal-grid">
+          {species.map(id => <button key={id} aria-pressed={id === active} onClick={() => {
+            if (id === active) return;
+            updateProfile(p => selectPal(p, id, date));
+            setName(profile.resting?.[id]?.name ?? pals[id][0]);
+            setMessage(''); setPreview(null);
+          }}>
+            <img src={palImage(id)} alt="" />
+            <b>{pals[id][0]}</b><small lang="fi">{pals[id][1]}</small>
+          </button>)}
+        </div>
+        <p className="small muted">换伙伴时，原来的伙伴会在森林里休息，名字和成长记录都会保留。</p>
+      </section>
       <section className="pet-hero card">
-        <div className="pet-stage-art">
-          <PetArt stage={stage.key} mood={mood} size={230} />
+        <div className={`pet-stage-art scene-${home}`}>
+          <span className="scene-label">{homes[home].label}</span>
+          <PetArt pet={{...pet, coat: colour}} size={204}/>
+          <b>{preview ? '试穿中 · ' + coats[colour].label : pet.name + ' · ' + stageLabel(pet)}</b>
         </div>
         <div className="pet-info">
-          <p className="eyebrow">{stage.name}</p>
-          <h1>{profile.pet.name}</h1>
-          <p className="muted">
-            {mood === 'happy' ? '今天心情很好，蹦蹦跳跳的！' : mood === 'ok' ? '有点安静，想和你玩一会儿。' : '有点渴也有点饿，快来照顾它吧。'}
-          </p>
+          <form className="pal-name" onSubmit={event => {
+            event.preventDefault();
+            if (!name.trim()) return;
+            updateProfile(p => ({ ...p, pet: { ...p.pet, name: name.trim() } }));
+            setMessage('新名字已保存');
+          }}>
+            <input aria-label="伙伴昵称" maxLength={12} value={name} onChange={e => setName(e.target.value)}/>
+            <button className="btn outline" disabled={!name.trim() || name.trim() === pet.name}>改名</button>
+          </form>
           <div className="bars">
-            <div className="bar-row"><Icon name="water" size={18} /><span>水分</span><div className="bar"><i style={{ width: `${profile.pet.water}%` }} /></div><b>{profile.pet.water}</b></div>
-            <div className="bar-row"><Icon name="apple" size={18} /><span>饱腹</span><div className="bar food"><i style={{ width: `${profile.pet.food}%` }} /></div><b>{profile.pet.food}</b></div>
-            <div className="bar-row"><Icon name="star" size={18} /><span>心情</span><div className="bar mood"><i style={{ width: `${profile.pet.mood}%` }} /></div><b>{profile.pet.mood}</b></div>
+            <div className="bar-row"><Icon name="water" size={18}/><span>水分</span><div className="bar"><i style={{width: pet.water+'%'}}/></div><b>{pet.water}</b></div>
+            <div className="bar-row"><Icon name="apple" size={18}/><span>{plant ? '养分' : '饱腹'}</span><div className="bar food"><i style={{width: pet.food+'%'}}/></div><b>{pet.food}</b></div>
+            <div className="bar-row"><Icon name="star" size={18}/><span>心情</span><div className="bar mood"><i style={{width: pet.mood+'%'}}/></div><b>{pet.mood}</b></div>
           </div>
-          <p className="muted small">
-            已照顾 {profile.pet.careCount} 次{nextStageAt ? ` · 再照顾 ${nextStageAt - profile.pet.careCount} 次进化为下一阶段` : ' · 已是最终形态'}
-            <br />状态按每天变化，宠物不会生病或离开，放心慢慢来。
-          </p>
+          <p>已照顾 {pet.careCount} 次{next ? ` · 再照顾 ${next - pet.careCount} 次就能长大啦` : ' · 已成为森林的守护者'}</p>
+          <h2>星星衣柜</h2>
+          <div className="row gap">
+            {coatIds.map(id => <button key={id} className={'chip ' + (id === colour ? 'active' : '')}
+              aria-pressed={colour === id} onClick={() => setPreview(id)}>
+              {coats[id].label}{ownsCoat(profile,id) ? '' : ' · ' + coats[id].price + '★'}
+            </button>)}
+          </div>
+          {preview && <div className="row gap">
+            <button className="btn primary" disabled={stars < price} onClick={() => {
+              updateProfile(p => wearCoat(p, colour, date));
+              setPreview(null); setMessage('已换上' + coats[colour].label + '装扮');
+            }}>{price ? (stars < price ? '星星还不够' : `用 ${price} 星解锁并穿上`) : '穿上它'}</button>
+            <button className="btn ghost" onClick={() => setPreview(null)}>取消试穿</button>
+          </div>}
+          <small>试穿免费，解锁一次就能给你所有的伙伴穿。</small>
         </div>
       </section>
-
+      {message && <div className="notice" role="status">{message}</div>}
       <section className="card">
         <div className="section-head">
-          <h2><Icon name="star" /> 星星商店</h2>
+          <h2><Icon name="star" /> {plant ? '花园小屋' : '星星商店'}</h2>
           <span className="metric"><Icon name="star" /> {stars} 颗可用星</span>
         </div>
-        {message && <div className="notice" role="status">{message}</div>}
         <div className="shop-grid">
-          {catalog.shop.map((item) => (
+          {(plant ? garden : catalog.shop).map(item => {
+            const effect = carePreview(profile, item, date);
+            const gains = [effect.water && '水分 +' + effect.water,
+              effect.food && (plant ? '养分 +' : '饱腹 +') + effect.food,
+              effect.mood && '心情 +' + effect.mood].filter(Boolean);
+            return (
             <div key={item.id} className="shop-item">
               <div className="shop-icon"><Icon name={item.icon} size={26} /></div>
-              <b>{item.name}</b>
-              <span className="muted small">{item.description}</span>
-              <button type="button" className="btn primary" disabled={stars < item.price} onClick={() => buy(item.id)}>
-                <Icon name="star" size={16} /> {item.price} 星 · 投喂
+              <b>{item.name}</b><span className="muted small">{item.description}</span>
+              <small>{effect.reason && stars >= item.price ? effect.reason : gains.join(' · ')}</small>
+              <button type="button" className="btn primary" disabled={Boolean(effect.reason)} onClick={() => care(item)}>
+                {item.price ? `${item.price} 星` : '免费'} · {plant ? '照顾' : '投喂'}
               </button>
             </div>
-          ))}
+          );})}
         </div>
       </section>
+      <section className="card">
+        <h2>我的家园</h2>
+        <p className="muted small">选一个想去的地方慢慢存星。设置目标不扣星，解锁后可以随时回来。</p>
+        {goal && <div className="saving-goal">
+          <b>{homes[goal].label} · {stars >= homes[goal].price ? '可以解锁啦！' : '还差 ' + (homes[goal].price - stars) + ' 颗星'}</b>
+          <progress aria-label="家园储蓄进度" value={Math.min(stars, homes[goal].price)} max={homes[goal].price}/>
+          <button className="btn ghost" onClick={() => updateProfile(p => ({ ...p, goal: undefined }))}>取消目标</button>
+        </div>}
+        <div className="home-grid">{homeIds.map(id => {
+          const owned = ownsHome(profile,id);
+          const item = homes[id];
+          return <article className="home-tile" key={id}>
+            <div className={'scene-' + id} aria-hidden="true"/>
+            <b>{item.label}</b>
+            <button className="btn outline" disabled={home === id || (!owned && stars < item.price)}
+              onClick={() => updateProfile(p => useHome(p, id, date))}>
+              {home === id ? '当前家园' : owned ? '搬到这里' : `用 ${item.price} 星解锁`}
+            </button>
+            {!owned && goal !== id && stars < item.price &&
+              <button className="btn ghost" onClick={() => updateProfile(p => ({...p, goal:id}))}>设为目标</button>}
+          </article>;
+        })}</div>
+      </section>
+      <label className="check-inline"><input type="checkbox" checked={!profile.hidePal}
+        onChange={e => { const hidePal = !e.target.checked; updateProfile(p => ({...p, hidePal})); }}/>
+        浏览课程和成长页时在边缘显示伙伴</label>
     </div>
   );
 }

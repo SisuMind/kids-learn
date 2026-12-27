@@ -1,13 +1,13 @@
+import { availableStars, spentStars, totalStarsEarned } from '../vendor/pals/index.js';
+export { availableStars, spentStars, totalStarsEarned, petStage, decayPet, feedPet, wearCoat } from '../vendor/pals/index.js';
 import type {
   AppState,
   Catalog,
   Collection,
   DailyRecord,
   DailyTasks,
-  PetState,
   Profile,
   QuizResult,
-  ShopItem,
   VideoItem,
 } from '../types';
 import { addDays, daysBetween, recentDays, today } from './date';
@@ -48,18 +48,6 @@ export function getDay(profile: Profile, date: string): DailyRecord {
   return profile.days[date] ?? emptyDay(date);
 }
 
-export function totalStarsEarned(profile: Profile): number {
-  return Object.values(profile.days).reduce((sum, d) => sum + d.starsEarned, 0);
-}
-
-export function availableStars(profile: Profile): number {
-  return Math.max(0, totalStarsEarned(profile) - spentStars(profile));
-}
-
-export function spentStars(profile: Profile): number {
-  return profile.purchases.reduce((sum, p) => sum + p.price, 0);
-}
-
 export function createProfile(name: string, avatar: Profile['avatar'], date: string): Profile {
   return {
     id: `p-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
@@ -71,7 +59,7 @@ export function createProfile(name: string, avatar: Profile['avatar'], date: str
     videos: {},
     wrongQueue: [],
     pet: {
-      name: '小星',
+      species: 'fox', name: '小星',
       water: 80,
       food: 80,
       mood: 85,
@@ -133,55 +121,57 @@ export function courseProgress(profile: Profile, course: Collection): { complete
 export function chooseDailyTasks(profile: Profile, catalog: Catalog, date: string): DailyTasks {
   const watchedToday = new Set(getDay(profile, date).watchedVideoIds);
 
-  // Sequential courses first: one next-unlocked episode per course, in catalog order.
-  const perCourse: VideoItem[] = [];
-  for (const col of catalog.collections) {
-    if (!col.sequential) continue;
-    const nextId = col.videoIds.find((id) => !isCompleted(profile, id) && !watchedToday.has(id));
-    const next = nextId ? catalog.videos.find((v) => v.id === nextId) : undefined;
-    if (next) perCourse.push(next);
-  }
-
-  const ordered: VideoItem[] = [];
+  // completeWatch increments times at most once per local day. Reconstruct
+  // the morning plan without storing a second copy of it in every backup.
+  const priorViews = (id: string) =>
+    Math.max(0, (profile.videos[id]?.times ?? 0) - Number(watchedToday.has(id)));
+  const byId = new Map(catalog.videos.map((video) => [video.id, video]));
+  const count = Math.max(1, Math.min(5, Math.round(profile.settings.videosPerDay)));
+  const selected = new Set<string>();
+  const candidates: { id: string; watched: number }[] = [];
   const seen = new Set<string>();
-  for (const col of catalog.collections) {
-    for (const id of col.videoIds) {
-      const v = catalog.videos.find((item) => item.id === id);
-      if (v && !seen.has(v.id)) {
-        seen.add(v.id);
-        ordered.push(v);
+  const fallback: string[] = [];
+
+  // As in courseOf, the first collection containing a video defines its lock.
+  for (const course of catalog.collections) {
+    let watched = 0;
+    let locked = false;
+    for (const id of course.videoIds) {
+      if (!byId.has(id)) continue;
+      const firstInOrder = !seen.has(id);
+      seen.add(id);
+      if (locked) continue;
+      if (course.sequential && priorViews(id) === 0) {
+        locked = true;
+        if (firstInOrder) candidates.push({ id, watched });
+      } else if (firstInOrder) {
+        watched++;
+        fallback.push(id);
       }
     }
   }
-  for (const v of catalog.videos) {
-    if (!seen.has(v.id)) {
-      seen.add(v.id);
-      ordered.push(v);
+  // Give less explored courses a turn, preserving catalog order for ties.
+  for (const candidate of candidates.sort((a, b) => a.watched - b.watched)) {
+    selected.add(candidate.id);
+    if (selected.size === count) break;
+  }
+
+  if (selected.size < count) {
+    for (const id of byId.keys()) {
+      if (!seen.has(id)) fallback.push(id);
+    }
+    // Stable sort preserves catalog order for equal view counts.
+    fallback.sort((a, b) => priorViews(a) - priorViews(b));
+    for (const id of fallback) {
+      selected.add(id);
+      if (selected.size === count) break;
     }
   }
 
-  const fallback = ordered
-    .map((video, index) => ({ video, index }))
-    .filter(({ video }) => !watchedToday.has(video.id) && isUnlocked(profile, catalog, video))
-    .sort((a, b) => {
-      const ta = profile.videos[a.video.id]?.times ?? 0;
-      const tb = profile.videos[b.video.id]?.times ?? 0;
-      if (ta !== tb) return ta - tb;
-      return a.index - b.index;
-    })
-    .map(({ video }) => video);
-
-  const videoCount = Math.max(1, Math.min(5, Math.round(profile.settings.videosPerDay)));
-  const chosen: VideoItem[] = [];
-  for (const v of [...perCourse, ...fallback]) {
-    if (chosen.length >= videoCount) break;
-    if (!chosen.some((c) => c.id === v.id)) chosen.push(v);
-  }
-  const watch = chosen.map((v) => v.id);
-  const quizCount = Math.max(0, Math.min(watch.length, Math.round(profile.settings.quizPerDay)));
+  const watch = [...selected];
   const quiz = watch
-    .filter((id) => (catalog.videos.find((v) => v.id === id)?.quiz.length ?? 0) > 0)
-    .slice(0, quizCount);
+    .filter((id) => byId.get(id)?.quiz.length)
+    .slice(0, Math.max(0, Math.round(profile.settings.quizPerDay)));
   return { watch, quiz };
 }
 
@@ -293,51 +283,6 @@ export function settleQuiz(
   };
 }
 
-export function petStage(careCount: number): { key: 'egg' | 'baby' | 'buddy' | 'guardian'; name: string } {
-  if (careCount >= 25) return { key: 'guardian', name: '守护兽' };
-  if (careCount >= 10) return { key: 'buddy', name: '成长伙伴' };
-  if (careCount >= 3) return { key: 'baby', name: '小幼崽' };
-  return { key: 'egg', name: '星星蛋' };
-}
-
-/** Decay by local calendar day, with a floor so the pet never dies. */
-export function decayPet(pet: PetState, date: string): PetState {
-  const diff = daysBetween(pet.lastDecayDate, date);
-  if (diff <= 0) return pet;
-  return {
-    ...pet,
-    water: Math.max(5, pet.water - 18 * diff),
-    food: Math.max(5, pet.food - 14 * diff),
-    mood: Math.max(10, pet.mood - 8 * diff),
-    lastDecayDate: date,
-  };
-}
-
-export function feedPet(
-  profile: Profile,
-  item: ShopItem,
-  date: string,
-): { profile: Profile; ok: boolean; reason?: string } {
-  if (availableStars(profile) < item.price) {
-    return { profile, ok: false, reason: '星星不够啦，再学一个视频吧' };
-  }
-  const pet = decayPet(profile.pet, date);
-  return {
-    ok: true,
-    profile: {
-      ...profile,
-      pet: {
-        ...pet,
-        water: Math.min(100, pet.water + item.water),
-        food: Math.min(100, pet.food + item.food),
-        mood: Math.min(100, pet.mood + item.mood + 4),
-        careCount: pet.careCount + 1,
-      },
-      purchases: [...profile.purchases, { date, itemId: item.id, price: item.price }],
-    },
-  };
-}
-
 export function streakInfo(studyDays: string[], date: string): { current: number; longest: number } {
   const set = new Set(studyDays);
   let current = 0;
@@ -377,8 +322,8 @@ export function evaluateBadges(profile: Profile, catalog: Catalog, date: string)
     { id: 'first', name: '启程之星', desc: '完成第一天的学习', met: profile.studyDays.length >= 1 },
     { id: 'watch10', name: '小小研究员', desc: '看完 10 个不同的视频', met: uniqueWatched.length >= 10 },
     { id: 'perfect', name: '满分小达人', desc: '一次小测全部答对', met: hasPerfect },
-    { id: 'feed10', name: '贴心饲养员', desc: '照顾宠物 10 次', met: profile.pet.careCount >= 10 },
-    { id: 'guardian', name: '守护之友', desc: '和宠物一起长成守护兽', met: profile.pet.careCount >= 25 },
+    { id: 'feed10', name: '贴心伙伴', desc: '照顾伙伴 10 次', met: profile.pet.careCount >= 10 },
+    { id: 'guardian', name: '守护之友', desc: '和伙伴一起成长到守护阶段', met: profile.pet.careCount >= 25 },
     { id: 'streak7', name: '七日微光', desc: '连续学习 7 天', met: streak.current >= 7 || streak.longest >= 7 },
     { id: 'days30', name: '月度探险家', desc: '累计学习 30 天', met: profile.studyDays.length >= 30 },
     { id: 'star50', name: '集星者', desc: '累计获得 50 颗星', met: totalStarsEarned(profile) >= 50 },
@@ -442,4 +387,16 @@ export function growthStats(profile: Profile, catalog: Catalog, date: string): G
       return { date: d, activities: day.watchedVideoIds.length + day.quizVideoIds.length, stars: day.starsEarned };
     }),
   };
+}
+
+export function addPlayerTime(profile: Profile, date: string, seconds: number): Profile {
+  const day = getDay(profile, date);
+  const limit = (profile.settings.dailyMinutes ?? 0) * 60;
+  if (!limit || seconds <= 0) return profile;
+  const playerSeconds = Math.min(limit, (day.playerSeconds ?? 0) + seconds);
+  return { ...profile, days: { ...profile.days, [date]: { ...day, playerSeconds } } };
+}
+
+export function watchThreshold(duration?: number) {
+  return duration && duration > 0 ? Math.ceil(duration * 0.8) : 15;
 }

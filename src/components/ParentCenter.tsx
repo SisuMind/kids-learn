@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { useApp } from '../state/AppContext';
 import { defaultCatalog } from '../data/defaultCatalog';
 import { parseVideoUrl } from '../lib/urlParser';
-import { parseBackup, serializeBackup } from '../lib/storage';
+import { mergeProfiles, parseBackup, previousState, serializeBackup } from '../lib/storage';
 import { sharedCatalog } from '../lib/engine';
 import type { Collection, Profile, VideoItem } from '../types';
 import { Icon } from './Icons';
@@ -28,7 +28,7 @@ interface ParsedLine {
 }
 
 export function ParentCenter() {
-  const { state, catalog, date, updateCatalog, addProfile, setActiveProfile, updateProfile, verifyPin, setPin, replaceState, resetAll } = useApp();
+  const { state, profile, catalog, date, updateCatalog, addProfile, setActiveProfile, updateProfile, verifyPin, setPin, replaceState, resetAll } = useApp();
   const [unlocked, setUnlocked] = useState(false);
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState('');
@@ -45,6 +45,7 @@ export function ParentCenter() {
   const [newPin, setNewPin] = useState('');
   const [pinMsg, setPinMsg] = useState('');
   const [newCollectionTitle, setNewCollectionTitle] = useState('');
+  const mergeOnly = useRef(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   if (!unlocked) {
@@ -72,7 +73,7 @@ export function ParentCenter() {
           {pinError && <p className="error-text" role="alert">{pinError}</p>}
           <button type="submit" className="btn primary big">进入家长中心</button>
         </form>
-        <p className="muted small">首次使用默认 PIN 为 1234，进入后请立即修改。PIN 只是防误触的界面保护，不是加密账户。</p>
+        <p className="muted small">首次使用请家长查看项目说明中的默认 PIN 并及时修改。PIN 只是防误触的界面保护，不是加密账户。</p>
       </section>
     );
   }
@@ -128,7 +129,7 @@ export function ParentCenter() {
   function toggleSequential(courseId: string) {
     const base = state.catalogOverride ?? defaultCatalog;
     const collections = base.collections.map((c) =>
-      c.id === courseId ? { ...c, sequential: c.sequential === false } : c,
+      c.id === courseId ? { ...c, sequential: !c.sequential } : c,
     );
     updateCatalog({ ...base, collections });
   }
@@ -138,9 +139,19 @@ export function ParentCenter() {
     file.text().then((text) => {
       const next = parseBackup(text);
       if (!next) { setImportMsg('备份文件格式不正确'); return; }
-      replaceState(next);
-      setImportMsg('备份已恢复');
-    });
+      for (const p of next.profiles) delete p.sharePal;
+      if (mergeOnly.current) {
+        const merged = mergeProfiles(state, next);
+        if (merged === state) { setImportMsg('没有新档案，同一编号的孩子已跳过。'); return; }
+        if (!window.confirm(`添加 ${merged.profiles.length - state.profiles.length} 个新档案？保留本机课程和 PIN，私密课程需另行迁移。`)) return;
+        replaceState(merged);
+        setImportMsg('已添加新档案，原有档案已保留。');
+      } else {
+        if (!window.confirm(`用备份中的 ${next.profiles.length} 个档案、课程和 PIN 替换本机数据？`)) return;
+        replaceState(next);
+        setImportMsg('已载入备份');
+      }
+    }).catch(() => setImportMsg('无法读取备份，请重新选择文件。'));
   }
 
   return (
@@ -225,7 +236,7 @@ export function ParentCenter() {
                 <button key={p.id} type="button" className={`profile-row ${p.id === state.activeProfileId ? 'active' : ''}`} onClick={() => setActiveProfile(p.id)}>
                   <span className="avatar-dot">{p.avatar.slice(0, 1).toUpperCase()}</span>
                   <b>{p.name}</b>
-                  <span className="muted small">学习 {p.studyDays.length} 天 · 宠物「{p.pet.name}」</span>
+                  <span className="muted small">学习 {p.studyDays.length} 天 · 伙伴「{p.pet.name}」</span>
                   <span className="pill">{p.id === state.activeProfileId ? '当前' : '切换'}</span>
                 </button>
               ))}
@@ -241,6 +252,20 @@ export function ParentCenter() {
             </div>
           </section>
           <section className="card">
+            <h2>学习伙伴 · {profile.name}</h2>
+            <label className="check-inline"><input type="checkbox" checked={Boolean(profile.sharePal)}
+              onChange={e => { const sharePal = e.target.checked; updateProfile(p => ({ ...p, sharePal })); }} />
+              允许本机 Finnish Learn 连接这个孩子的伙伴</label>
+            <p className="small muted">仅在同一站点和浏览器共享档案编号、伙伴昵称、形象、装扮和阶段。请勿用真名作昵称。到 Finnish Learn 的「我的」选择伙伴，首次完成一个普通新组可得 2 颗伙伴星，受每日上限约束。</p>
+            <hr />
+            <label className="field compact">每日播放器前台时间
+              <select value={profile.settings.dailyMinutes ?? 0} onChange={e => updateProfile(p => ({
+                ...p, settings: { ...p.settings, dailyMinutes: Number(e.target.value) }
+              }))}>
+                {[0, 10, 15, 20, 30, 45, 60].map(n => <option key={n} value={n}>{n ? n + ' 分钟' : '不限时'}</option>)}
+              </select>
+            </label>
+            <p className="small muted">暂停也计入前台时间，切到后台暂停计时。到时关闭播放，仍可做题。</p>
             <h2>当前孩子的每日任务（{state.profiles.find((p) => p.id === state.activeProfileId)?.name}）</h2>
             <div className="row gap wrap">
               <label className="field compact"><span>每天看几个视频</span>
@@ -281,7 +306,7 @@ export function ParentCenter() {
                 </div>
                 <div className="row gap wrap">
                   <label className="check-inline">
-                    <input type="checkbox" checked={c.sequential !== false} onChange={() => toggleSequential(c.id)} />
+                    <input type="checkbox" checked={Boolean(c.sequential)} onChange={() => toggleSequential(c.id)} />
                     <span>顺序解锁</span>
                   </label>
                   {c.playlistId && (
@@ -298,7 +323,7 @@ export function ParentCenter() {
             <button type="button" className="btn primary" disabled={!newCollectionTitle.trim()} onClick={addCollection}><Icon name="plus" /> 新建</button>
           </div>
           <h3 className="subhead">知识点题库</h3>
-          <p className="muted small">题库在 <code>src/data/courses.json</code> 与 <code>src/data/defaultCatalog.ts</code> 中维护；课程暂无题目时，孩子看完视频得 1 颗星。</p>
+          <p className="muted small">内置课程每集配 3 道主题练习，包含英语或绘画知识以及芬兰语词汇。自行导入的视频默认不配题。</p>
         </section>
       )}
 
@@ -313,24 +338,33 @@ export function ParentCenter() {
               <button type="button" className="btn outline" onClick={() => download(`kids-learn-backup-${date}.json`, serializeBackup(state))}>
                 <Icon name="download" /> 导出全部进度备份
               </button>
-              <button type="button" className="btn outline" onClick={() => fileRef.current?.click()}>
+              <button type="button" className="btn outline" onClick={() => { mergeOnly.current = false; fileRef.current?.click(); }}>
                 <Icon name="upload" /> 导入备份
               </button>
-              <input ref={fileRef} type="file" accept="application/json" hidden onChange={(e) => handleBackupFile(e.target.files?.[0])} />
+              <button className="btn outline" onClick={() => { mergeOnly.current = true; fileRef.current?.click(); }}>仅添加新孩子档案</button>
+              <button className="btn outline" onClick={() => {
+                const previous = previousState();
+                if (!previous) { setImportMsg('没有可恢复的上一份进度'); return; }
+                if (window.confirm('恢复上次保存前的全部档案、课程和 PIN 吗？')) {
+                  replaceState(previous);
+                  setImportMsg('已载入上一份进度');
+                }
+              }}>恢复上一份进度</button>
+              <input ref={fileRef} type="file" accept="application/json" hidden onChange={(e) => { handleBackupFile(e.target.files?.[0]); e.target.value = ''; }} />
             </div>
-            <p className="muted small">「共享目录」只包含可共享视频，提交到仓库后所有设备可见；「全部进度备份」含私密视频与星星/宠物/成长记录，只属于当前浏览器，请勿公开提交。</p>
+            <p className="muted small">「共享目录」只包含可共享视频，提交到仓库后所有设备可见；「全部进度备份」含私密视频与星星/伙伴/成长记录，只属于当前浏览器，请勿公开提交。</p>
             {importMsg && <div className="notice" role="status">{importMsg}</div>}
           </section>
           <section className="card">
             <h2>修改家长 PIN</h2>
             <div className="row gap wrap">
               <label className="field compact"><span>新 PIN（建议 4–6 位数字）</span><input type="password" inputMode="numeric" value={newPin} onChange={(e) => setNewPin(e.target.value)} /></label>
-              <button type="button" className="btn primary" disabled={newPin.length < 4} onClick={() => { setPin(newPin); setNewPin(''); setPinMsg('PIN 已更新'); }}>保存新 PIN</button>
+              <button type="button" className="btn primary" disabled={!/^\d{4,6}$/.test(newPin)} onClick={() => { setPin(newPin); setNewPin(''); setPinMsg('PIN 已更新'); }}>保存新 PIN</button>
             </div>
             {pinMsg && <div className="notice" role="status">{pinMsg}</div>}
             <hr />
             <button type="button" className="btn danger" onClick={() => {
-              if (window.confirm('确定清空所有孩子、星星、宠物与成长记录吗？此操作不可撤销，请先导出备份。')) resetAll();
+              if (window.confirm('确定清空所有孩子、星星、伙伴与成长记录吗？此操作不可撤销，请先导出备份。')) resetAll();
             }}>清空本机全部数据</button>
           </section>
         </>

@@ -1,5 +1,6 @@
 import { useApp } from '../state/AppContext';
-import { evaluateBadges, growthStats, petStage } from '../lib/engine';
+import { evaluateBadges, growthStats } from '../lib/engine';
+import { stageLabel } from '../lib/pals';
 import { weekdayLabel } from '../lib/date';
 import { Icon } from './Icons';
 
@@ -59,7 +60,8 @@ export function GrowthView() {
   const { profile, catalog, date } = useApp();
   const stats = growthStats(profile, catalog, date);
   const badges = evaluateBadges(profile, catalog, date);
-  const stage = petStage(profile.pet.careCount);
+  const stage = { name: stageLabel(profile.pet) };
+  const week = stats.recent7.map(d => profile.days[d.date]);
   const maxActivities = Math.max(1, ...stats.recent7.map((d) => d.activities));
 
   return (
@@ -71,12 +73,14 @@ export function GrowthView() {
             <Icon name="download" size={17} /> 保存成长海报
           </button>
         </div>
-        <p className="muted">这里记录的都是你真实完成的事：看过的视频、答对的题目、坚持的日子，还有和宠物一起长大的足迹。</p>
+        <p className="muted">这里记录的都是你真实完成的事：看过的视频、答对的题目、坚持的日子，还有和伙伴一起长大的足迹。</p>
         <div className="mini-stats">
           <div><b>{stats.studyDays}</b><span>学习天数</span></div>
           <div><b>{stats.streak.current}</b><span>当前连续</span></div>
           <div><b>{stats.streak.longest}</b><span>最长连续</span></div>
-          <div><b>{stats.totalStars}</b><span>累计星星</span></div>
+          <div><b>{stats.totalStars}</b><span>累计获得</span></div>
+          <div><b>{stats.spentStars}</b><span>已兑换</span></div>
+          <div><b>{stats.availableStars}</b><span>可用星星</span></div>
           <div><b>{stats.watchedUnique}</b><span>看过视频</span></div>
           <div><b>{stats.avgScore === null ? '—' : `${stats.avgScore}%`}</b><span>平均小测</span></div>
         </div>
@@ -84,11 +88,18 @@ export function GrowthView() {
 
       <section className="card">
         <h2>最近 7 天</h2>
+        <div className="mini-stats">
+          <div><b>{stats.recent7.filter(d => d.activities > 0).length}</b><span>学习天数</span></div>
+          <div><b>{week.reduce((n,d) => n + (d?.watchedVideoIds.length ?? 0), 0)}</b><span>观看集次</span></div>
+          <div><b>{week.reduce((n,d) => n + (d?.quizVideoIds.length ?? 0), 0)}</b><span>小测次数</span></div>
+          <div><b>{stats.recent7.reduce((n,d) => n + d.stars, 0)}</b><span>收集星星</span></div>
+        </div>
+        <p className="muted small">同一集每天观看和小测各记一次。下图显示每天的合计次数。</p>
         <div className="week-bars">
           {stats.recent7.map((d) => (
             <div key={d.date} className="week-col">
               <div className="week-bar-wrap">
-                <div className="week-bar" style={{ height: `${Math.max(8, (d.activities / maxActivities) * 100)}%` }} />
+                <div className="week-bar" style={{ height: `${(d.activities / maxActivities) * 100}%` }} />
               </div>
               <span>{weekdayLabel(d.date)}</span>
               <small>{d.stars > 0 ? `${d.stars}★` : ''}</small>
@@ -125,7 +136,7 @@ export function GrowthView() {
       </section>
 
       <section className="card warm">
-        <h2><Icon name="paw" /> 宠物伙伴</h2>
+        <h2><Icon name="paw" /> 学习伙伴</h2>
         <p className="muted">「{profile.pet.name}」现在是 <b>{stage.name}</b>，你们一起照顾了 {profile.pet.careCount} 次。继续学习，陪它慢慢长大。</p>
       </section>
     </div>

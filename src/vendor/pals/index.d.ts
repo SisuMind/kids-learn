@@ -1,0 +1,142 @@
+export interface ShopItem {
+    id: string;
+    name: string;
+    price: number;
+    water: number;
+    food: number;
+    mood: number;
+    description: string;
+    icon: 'water' | 'milk' | 'apple' | 'sandwich' | 'fish' | 'cake' | 'star';
+}
+export type Species = 'rabbit' | 'cat' | 'dog' | 'squirrel' | 'fox' | 'pine' | 'sunflower' | 'cactus';
+export type Coat = 'classic' | 'aurora' | 'berry';
+export interface PetState {
+    species?: Species;
+    coat?: Coat;
+    name: string;
+    water: number;
+    food: number;
+    mood: number;
+    careCount: number;
+    lastDecayDate: string;
+    bornDate: string;
+}
+export interface PurchaseRecord {
+    date: string;
+    itemId: string;
+    price: number;
+}
+export interface PalProfile {
+    id: string;
+    createdAt: string;
+    settings: {
+        dailyStarCap: number;
+    };
+    days: Record<string, {
+        starsEarned: number;
+    }>;
+    pet: PetState;
+    resting?: Partial<Record<Species, PetState>>;
+    sharePal?: boolean;
+    finnishGroups?: string[];
+    purchases: PurchaseRecord[];
+    home?: HomeId;
+    goal?: HomeId;
+}
+export declare const provisions: ShopItem[];
+export declare const pals: {
+    readonly rabbit: readonly ["小兔子", "Pupu"];
+    readonly cat: readonly ["小猫", "Kissa"];
+    readonly dog: readonly ["小狗", "Koira"];
+    readonly squirrel: readonly ["小松鼠", "Orava"];
+    readonly fox: readonly ["小狐狸", "Kettu"];
+    readonly pine: readonly ["小松树", "Mänty"];
+    readonly sunflower: readonly ["向日葵", "Auringonkukka"];
+    readonly cactus: readonly ["仙人掌", "Kaktus"];
+};
+export declare const species: Species[];
+export declare const coats: Record<Coat, {
+    label: string;
+    price: number;
+}>;
+export declare const coatIds: Coat[];
+export declare const isPlant: (id?: Species) => id is "pine" | "sunflower" | "cactus";
+export declare const stageIndex: (n: number) => 0 | 1 | 2 | 3;
+export declare function stageLabel(pet: PetState): string;
+export declare function selectPal<T extends PalProfile>(profile: T, id: Species, date: string): T;
+export declare const garden: ShopItem[];
+export declare const ownsCoat: (p: PalProfile, id: Coat) => boolean;
+export declare function totalStarsEarned(profile: PalProfile): number;
+export declare function availableStars(profile: PalProfile): number;
+export declare function spentStars(profile: PalProfile): number;
+export declare function petStage(careCount: number): {
+    key: 'egg' | 'baby' | 'buddy' | 'guardian';
+    name: string;
+};
+/** Decay by local calendar day, with a floor so the pet never dies. */
+export declare function decayPet(pet: PetState, date: string): PetState;
+/** One wardrobe per child. All their companions can wear an unlocked colour. */
+export declare function wearCoat<T extends PalProfile>(profile: T, coat: Coat, date: string): T;
+export declare const PAL_KEY = "sisumind:pals:v1";
+export declare const EVENT_PREFIX: string;
+export interface GroupEvent {
+    id: string;
+    group: string;
+    date: string;
+}
+export declare function readEvents(): GroupEvent[];
+export declare function creditGroup<T extends PalProfile>(p: T, e: GroupEvent, today: string): T;
+export declare function publishPals(state: {
+    profiles: PalProfile[];
+}): void;
+export declare function clearPals(): void;
+export declare function carePreview(p: PalProfile, item: ShopItem, date: string): {
+    pet: PetState;
+    free: boolean;
+    water: number;
+    food: number;
+    mood: number;
+    reason: string;
+};
+export declare function feedPet<T extends PalProfile>(profile: T, item: ShopItem, date: string): {
+    profile: T;
+    ok: boolean;
+    reason: string;
+};
+export declare const homes: {
+    readonly meadow: {
+        readonly label: "春日草地";
+        readonly price: 0;
+    };
+    readonly garden: {
+        readonly label: "花园小径";
+        readonly price: 20;
+    };
+    readonly cabin: {
+        readonly label: "森林树屋";
+        readonly price: 40;
+    };
+    readonly lights: {
+        readonly label: "极光之夜";
+        readonly price: 80;
+    };
+};
+export type HomeId = keyof typeof homes;
+export declare const homeIds: HomeId[];
+export declare const ownsHome: (p: PalProfile, id: HomeId) => boolean;
+export declare function useHome<T extends PalProfile>(p: T, id: HomeId, date: string): T;
+export interface Summary {
+    id: string;
+    name: string;
+    species: Species;
+    coat: Coat;
+    level: number;
+}
+export declare function createConnection(): {
+    companions: () => Summary[];
+    current: () => Summary | undefined;
+    choose: (id: string) => void;
+    complete: (group: string, date: string) => boolean;
+    disconnect: () => void;
+};
+export declare function registerPal(): void;
