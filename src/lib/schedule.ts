@@ -1,5 +1,5 @@
 import { addDays, toUTC, weekdayLabel } from '../lib/date';
-import type { Profile } from '../types';
+import type { Profile, ScheduleItem } from '../types';
 const slots = [
   ['📖', '晨间读经', '09:00–09:15'],
   ['✏️', '专心学习', '09:30–10:00'],
@@ -54,12 +54,47 @@ export function activeMode(profile: Profile): Mode {
   return modeKeys.find(key => key === profile.scheduleMode) ?? 'winter';
 }
 
+const clock = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
+export function dayError(row: ScheduleItem[]) {
+  const sorted = [...row].sort((a, b) => a.start.localeCompare(b.start));
+  for (const [i, item] of sorted.entries()) {
+    if (!item.name.trim()) return '请填写任务名';
+    if (!clock.test(item.start) || !clock.test(item.end) || item.start >= item.end) return '结束时间必须晚于开始时间';
+    if (i && item.start < sorted[i - 1]!.end) return '任务时间有重叠';
+  }
+  return '';
+}
+
+export function validSchedules(data: Profile['schedules']) {
+  if (data === undefined) return true;
+  return !!data && typeof data === 'object' && !Array.isArray(data) &&
+    Object.entries(data).every(([key, rows]) => modeKeys.includes(key as Mode) &&
+      Array.isArray(rows) && rows.length === 7 && rows.every(row =>
+        Array.isArray(row) && row.every(item => item && typeof item.key === 'string' &&
+          /^[a-zA-Z0-9_-]+$/.test(item.key) && typeof item.name === 'string' &&
+          typeof item.start === 'string' && typeof item.end === 'string') &&
+        new Set(row.map(item => item.key)).size === row.length && !dayError(row)));
+}
+
+export function recommend(items: (ScheduleItem & { done: boolean })[], time: string) {
+  const pending = items.filter(item => !item.done);
+  const current = pending.find(item => item.start <= time && time < item.end);
+  if (current) return { item: current, label: '现在' };
+  const next = pending.find(item => item.start > time);
+  if (next) return { item: next, label: '接下来' };
+  if (pending[0]) return { item: pending[0], label: '待完成' };
+}
+
 export function tasks(profile: Profile, mode: Mode, day: number) {
+  const custom = profile.schedules?.[mode]?.[day];
+  if (custom) return [...custom].sort((a, b) => a.start.localeCompare(b.start));
   const { defaults, field } = schedules[mode];
   const plan = profile[field];
   return defaults[day]!.map((fallback, i) => {
     const value = plan?.[day]?.[i];
-    return typeof value === 'string' && value.trim() ? value : fallback;
+    const name = typeof value === 'string' && value.trim() ? value : fallback;
+    const [start, end] = schedules[mode].slots[i]![2]!.split('–');
+    return { name, key: String(i), start: start!, end: end! };
   });
 }
 
@@ -67,16 +102,16 @@ export const dayIndex = (date: string) => (new Date(toUTC(date)).getUTCDay() + 6
 
 export function scheduleWeek(profile: Profile, date: string) {
   const mode = activeMode(profile);
-  const { slots, defaults } = schedules[mode];
+  const { defaults } = schedules[mode];
   const today = dayIndex(date);
   const days = defaults.map((_, day) => {
     const key = addDays(date, day - today);
-    const items = tasks(profile, mode, day).map((name, i) => {
+    const items = tasks(profile, mode, day).map(item => {
       // Preserve the original winter check keys from existing profiles.
-      const id = (mode === 'winter' ? '' : mode + ':') + key + ':' + i;
-      return { name, id, done: profile.weekChecks?.[id] === name };
+      const id = (mode === 'winter' ? '' : mode + ':') + key + ':' + item.key;
+      return { ...item, id, done: profile.weekChecks?.[id] === item.name };
     });
     return { key, items, label: weekdayLabel(key), count: items.filter(item => item.done).length };
   });
-  return { days, slots, mode, today };
+  return { days, mode, today };
 }

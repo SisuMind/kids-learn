@@ -1,3 +1,4 @@
+import { validSchedules } from './schedule';
 import type { AppState, Profile, Catalog } from '../types';
 import { createInitialState, STORAGE_KEY } from './engine';
 import { parseVideoUrl } from './urlParser';
@@ -52,6 +53,7 @@ function validPet(pet: PetState, rows: Profile['purchases']) {
 function validProfile(p: Profile) {
   return typeof p.id === 'string' && !!p.id && typeof p.name === 'string' &&
     ['fox','bear','owl','cat','rabbit'].includes(p.avatar) && validPet(p.pet,p.purchases) &&
+    validSchedules(p.schedules) &&
     (p.home === undefined || homeIds.includes(p.home)) &&
     (p.goal === undefined || homeIds.includes(p.goal)) &&
     (p.resting === undefined || (record(p.resting) && Object.entries(p.resting).every(([key,pet]) =>

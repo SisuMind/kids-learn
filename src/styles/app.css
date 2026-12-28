@@ -110,7 +110,7 @@ p { margin: 0; }
 .mini-stats span { font-size: 13px; color: var(--muted); }
 
 .search-wrap input { width: 100%; }
-input[type="search"], input[type="text"], input[type="password"], input:not([type]), select, textarea {
+input[type="time"], input[type="search"], input[type="text"], input[type="password"], input:not([type]), select, textarea {
   border: 1px solid #c9d5c7; border-radius: 12px; padding: 10px 13px; background: #fff; min-height: 44px;
 }
 textarea { width: 100%; resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; }

@@ -1,3 +1,4 @@
+import { dayError, recommend, scheduleWeek, tasks } from '../src/lib/schedule';
 import { GrowthView } from '../src/components/GrowthView';
 import { removeProfile } from '../src/lib/storage';
 import { today } from '../src/lib/date';
@@ -183,7 +184,7 @@ it.each(['summer', 'school'] as const)('shares %s tasks between home and week, k
   expect(growth).toContain('晨读未完成');
   const week = renderToStaticMarkup(<AppProvider><Timetable /></AppProvider>);
   expect(week).toContain('本周完成 1 / 28');
-  expect(week).toContain(mode === 'summer' ? '傍晚活动' : '睡前时光');
+  expect(week).toContain(mode === 'summer' ? '17:30–18:30' : '20:00–20:20');
 });
 
 it('protects the last profile, preserves siblings and switches only when needed', () => {
@@ -205,4 +206,37 @@ it('keeps three primary tabs and a growth shortcut', () => {
   const html = renderToStaticMarkup(<App />);
   expect(html.match(/class="tab[ "]/g)).toHaveLength(3);
   expect(html).toContain('我的成长');
+});
+
+describe('custom daily schedules', () => {
+  const child = createProfile('小宝', 'fox', date);
+  const monday = tasks(child, 'winter', 0);
+  it('rejects overlap and reversed times, allows adjacent times and rest days', () => {
+    const a = monday[0]!, b = monday[1]!;
+    expect(dayError([a, { ...b, start: a.end }])).toBe('');
+    expect(dayError([a, { ...b, start: a.start }])).toContain('重叠');
+    expect(dayError([{ ...a, end: a.start }])).toContain('晚于');
+    expect(dayError([])).toBe('');
+  });
+  it('prioritizes current, upcoming then overdue tasks and skips completed ones', () => {
+    const row = monday.map(item => ({ ...item, done: false }));
+    expect(recommend(row, '09:00')?.label).toBe('现在');
+    expect(recommend(row, '09:15')?.item.key).toBe('1');
+    row[1]!.done = true;
+    expect(recommend(row, '09:31')?.item.key).toBe('2');
+    expect(recommend(row, '20:00')?.label).toBe('待完成');
+    expect(recommend([], '08:00')).toBeUndefined();
+  });
+  it('preserves stable checks and empty days through backup, rejects malformed tasks', () => {
+    const state = createInitialState();
+    const p = state.profiles[0]!;
+    p.schedules = { winter: [[monday[2]!, monday[1]!], [], [], [], [], [], []] };
+    p.weekChecks = { '2026-12-28:1': monday[1]!.name };
+    const restored = parseBackup(serializeBackup(state))!;
+    const { days } = scheduleWeek(restored.profiles[0]!, '2026-12-28');
+    expect(days[0]!.items[0]!.done).toBe(true);
+    expect(days[1]!.items).toHaveLength(0);
+    p.schedules.winter![0]!.push(monday[1]!);
+    expect(parseBackup(serializeBackup(state))).toBeNull();
+  });
 });

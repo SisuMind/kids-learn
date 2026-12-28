@@ -95,7 +95,7 @@ export function GrowthView() {
             <b>{day.label}</b>
             {day.items.map(item => <span key={item.id} title={item.name}
               aria-label={item.name + (item.done ? '已完成' : '未完成')}>{item.done ? '✓' : '·'}</span>)}
-            <small>{day.count}/{day.items.length}</small>
+            <small>{day.items.length ? day.count + '/' + day.items.length : '休'}</small>
           </div>)}
         </div>
         <p className="muted small">每列按当天课表顺序排列。打卡不增加星星或连续学习天数。</p>

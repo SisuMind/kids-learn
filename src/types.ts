@@ -88,6 +88,13 @@ export interface WrongItem {
   dueDate: string;
 }
 
+export interface ScheduleItem {
+  key: string;
+  name: string;
+  start: string;
+  end: string;
+}
+
 export interface Profile extends PalProfile {
   id: string;
   name: string;
@@ -98,6 +105,7 @@ export interface Profile extends PalProfile {
   scheduleMode?: 'winter' | 'summer' | 'school';
   summerPlan?: string[][];
   schoolPlan?: string[][];
+  schedules?: Partial<Record<'winter' | 'summer' | 'school', ScheduleItem[][]>>;
   weeklyPlan?: string[][];
   weekChecks?: Record<string, string>;
   videos: Record<string, VideoProgress>;

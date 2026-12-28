@@ -21,9 +21,10 @@ const stickers: Record<string, string> = {
 
 export function KidHome({ onOpenWeek, onOpenVideo, onOpenQuiz, onGoPet, onGoGrowth }: KidHomeProps) {
   const { profile, catalog, date } = useApp();
-  const [hour, setHour] = useState(() => new Date().getHours());
+  const [now, setNow] = useState(() => new Date());
+  const hour = now.getHours();
   useEffect(() => {
-    const timer = window.setInterval(() => setHour(new Date().getHours()), 60000);
+    const timer = window.setInterval(() => setNow(new Date()), 60000);
     return () => window.clearInterval(timer);
   }, []);
   const greeting = hour < 6 ? '夜深了' : hour < 12 ? '早上好' : hour < 18 ? '下午好' : '晚上好';
@@ -51,13 +52,13 @@ export function KidHome({ onOpenWeek, onOpenVideo, onOpenQuiz, onGoPet, onGoGrow
           <h1>{greeting}，{profile.name}！</h1>
           <p>{Number(date.slice(5, 7))}月{Number(date.slice(8))}日 {plan.label} · {modes[mode]}</p>
           <div className="journey">
-            <div><b>今日安排</b><strong>{plan.count} / {plan.items.length}</strong></div>
-            <progress value={plan.count} max={plan.items.length} aria-label="今日安排完成进度" />
+            <div><b>今日安排</b><strong>{plan.items.length ? plan.count + ' / ' + plan.items.length : '休息日'}</strong></div>
+            <progress value={plan.count} max={plan.items.length || 1} aria-label="今日安排完成进度" />
           </div>
         </div>
       </section>
 
-      <Timetable onOpenWeek={onOpenWeek} />
+      <Timetable time={now.toTimeString().slice(0, 5)} onOpenWeek={onOpenWeek} />
 
       {finished && <button className="forest-finish" onClick={onGoPet}>
         <PetArt pet={pet} size={64} /><b>视频任务完成！和{pet.name}一起庆祝吧</b>
