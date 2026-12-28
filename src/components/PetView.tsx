@@ -208,7 +208,7 @@ export function PetView() {
       {profile.blockPalDock ? <p className="muted">家长已关闭悬浮伙伴，你仍然可以在这里照顾它。</p> :
       <label className="check-inline"><input type="checkbox" checked={!profile.hidePal}
         onChange={e => { const hidePal = !e.target.checked; updateProfile(p => ({...p, hidePal})); }}/>
-        在今日、视频库和成长页启用悬浮伙伴</label>}
+        在今日、课表和视频库启用悬浮伙伴</label>}
       {!profile.hidePal && !profile.blockPalDock && <Companion view="pet" />}
       {profile.mutePal && <p className="small muted">家长已关闭伙伴音效。</p>}
       </section>

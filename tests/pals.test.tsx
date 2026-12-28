@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { PetView } from '../src/components/PetView';
 import { AppProvider } from '../src/state/AppContext';
 import { availableStars, createInitialState, createProfile, emptyDay, feedPet, wearCoat } from '../src/lib/engine';
-import { garden, selectPal, species, stageLabel, useHome, ownsHome } from '../src/lib/pals';
+import { provisions, selectPal, species, stageLabel, useHome, ownsHome } from '../src/lib/pals';
 import { clearPals, creditGroup, EVENT_PREFIX, PAL_KEY, publishPals, readEvents } from '../src/lib/palBridge';
 import { parseBackup, serializeBackup } from '../src/lib/storage';
 
@@ -35,8 +35,8 @@ it('retains legacy nicknames, growth and dates on switching without charging sta
   delete p.pet.species;
   p.pet.careCount = 10;
   const pine = selectPal(p, 'pine', day);
-  expect(stageLabel(pine.pet)).toBe('萌芽');
-  const cared = feedPet(pine, garden[0]!, day).profile;
+  expect(stageLabel(pine.pet)).toBe('初遇');
+  const cared = feedPet(pine, provisions[0]!, day).profile;
   const returned = selectPal(cared, 'fox', '2027-01-02');
   expect(returned.pet).toMatchObject({ name:'小星',careCount:10,lastDecayDate:'2027-01-02' });
   expect(availableStars(returned)).toBe(9);
@@ -122,7 +122,7 @@ it('transfers an invited pal once and revokes persistent links without touching 
   expect(sdk.acceptOffer(fresh,id,day)).toBeUndefined();
   for (let i=0; i<8; i++) fi.complete('test-'+i,day);
   expect(fi.balance(day)).toBe(12);
-  expect(fi.care(id,'soil',day)).toBe(true);
+  expect(fi.care(id,'apple',day)).toBe(true);
   expect(fi.care(id,'play',day)).toBe(true);
   fi.offer(id,true);
   const accepted = sdk.acceptOffer(fresh,id,day)!;
@@ -219,4 +219,23 @@ it('preserves family controls on restore without granting sharing', () => {
   expect(child).toMatchObject({blockPalDock:true,mutePal:true});
   expect(child.sharePal).toBeUndefined();
   expect(parseBackup(JSON.stringify({...state,profiles:[{...saved,mutePal:'no'}]}))).toBeNull();
+});
+
+it('upgrades former defaults while preserving custom pet names, outfits and progress', () => {
+  const state = createInitialState();
+  const child = state.profiles[0]!;
+  child.purchases = [{ itemId: 'wear-pot', price: 4, date: day }];
+  child.pet = { ...child.pet, species: 'pine', name: '小松树', careCount: 25, outfit: ['pot'] };
+  child.resting = {
+    sunflower: { ...child.pet, species: 'sunflower', name: '向日葵' },
+    cactus: { ...child.pet, species: 'cactus', name: '小夜' },
+  };
+  const restored = parseBackup(serializeBackup(state))!.profiles[0]!;
+  expect(restored.pet).toMatchObject({ name: '考拉', careCount: 25, outfit: ['pot'] });
+  expect(restored.resting?.sunflower?.name).toBe('驯鹿');
+  expect(restored.resting?.cactus?.name).toBe('小夜');
+  expect(restored.purchases).toEqual(child.purchases);
+  storage();
+  const html = renderToStaticMarkup(<AppProvider><PetView /></AppProvider>);
+  for (const name of ['考拉','驯鹿','猫头鹰','Koala','Poro','Pöllö']) expect(html).toContain(name);
 });

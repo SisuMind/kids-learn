@@ -29,28 +29,28 @@ export declare const accessories: {
         readonly en: "Mint tie";
     };
     readonly butterfly: {
-        readonly plant: true;
+        readonly plant: false;
         readonly slot: 0;
         readonly price: 4;
         readonly zh: "紫蝶";
         readonly en: "Butterfly";
     };
     readonly blossom: {
-        readonly plant: true;
+        readonly plant: false;
         readonly slot: 0;
         readonly price: 3;
         readonly zh: "春日花";
         readonly en: "Blossom";
     };
     readonly pot: {
-        readonly plant: true;
+        readonly plant: false;
         readonly slot: 1;
         readonly price: 4;
-        readonly zh: "星空花盆";
-        readonly en: "Star pot";
+        readonly zh: "星星项链";
+        readonly en: "Star pendant";
     };
     readonly garland: {
-        readonly plant: true;
+        readonly plant: false;
         readonly slot: 1;
         readonly price: 3;
         readonly zh: "彩旗";

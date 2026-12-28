@@ -2,7 +2,7 @@ import { validSchedules } from './schedule';
 import type { AppState, Profile, Catalog } from '../types';
 import { createInitialState, STORAGE_KEY } from './engine';
 import { parseVideoUrl } from './urlParser';
-import { validOutfit, validWardrobe, ownsAccessory, species, coatIds, homeIds } from './pals';
+import { animalName, validOutfit, validWardrobe, ownsAccessory, species, coatIds, homeIds } from './pals';
 import type { PetState } from '../types';
 import { defaultCatalog } from '../data/defaultCatalog';
 
@@ -27,8 +27,11 @@ function validCatalog(c: Catalog) {
 }
 
 function normalizeProfile(p: Profile): Profile {
+  const rename = (pet: PetState): PetState => ({ ...pet, name: animalName(pet.species, pet.name) });
   return {
     ...p,
+    pet: rename(p.pet),
+    resting: p.resting && Object.fromEntries(Object.entries(p.resting).map(([id, pet]) => [id, rename(pet)])),
     settings: {
       videosPerDay: p.settings?.videosPerDay ?? 2,
       quizPerDay: p.settings?.quizPerDay ?? 2,

@@ -56,9 +56,9 @@ export declare const pals: {
     readonly dog: readonly ["小狗", "Koira"];
     readonly squirrel: readonly ["小松鼠", "Orava"];
     readonly fox: readonly ["小狐狸", "Kettu"];
-    readonly pine: readonly ["小松树", "Mänty"];
-    readonly sunflower: readonly ["向日葵", "Auringonkukka"];
-    readonly cactus: readonly ["仙人掌", "Kaktus"];
+    readonly pine: readonly ["考拉", "Koala"];
+    readonly sunflower: readonly ["驯鹿", "Poro"];
+    readonly cactus: readonly ["猫头鹰", "Pöllö"];
 };
 export declare const species: Species[];
 export declare const coats: Record<Coat, {
@@ -66,7 +66,8 @@ export declare const coats: Record<Coat, {
     price: number;
 }>;
 export declare const coatIds: Coat[];
-export declare const isPlant: (id?: Species) => id is "pine" | "sunflower" | "cactus";
+export declare function animalName(kind: Species | undefined, name: string): string;
+export declare const isPlant: (_id?: Species) => boolean;
 export declare const milestones: readonly [0, 3, 10, 25];
 export declare const stageIndex: (n: number) => number;
 export declare function stageLabel(pet: Pick<PetState, 'species' | 'careCount'>, lang?: 'zh' | 'en'): string;
