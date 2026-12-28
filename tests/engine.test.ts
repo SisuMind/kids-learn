@@ -265,7 +265,10 @@ describe('绿色大森林', () => {
       if (!parsed.ok) throw new Error(parsed.error);
       expect(parsed.value.sourceUrl).toBe(url + (index ? '?p=' + page : ''));
       expect(parsed.value.embedUrl).toBe(bilibiliEmbedUrl(video.videoId, video.bilibiliPage));
-      expect(new URL(parsed.value.embedUrl).searchParams.get('page')).toBe(String(page));
+      const params = new URL(parsed.value.embedUrl).searchParams;
+      expect(params.get('p')).toBe(String(page));
+      expect(params.get('autoplay')).toBe('0');
+      expect(params.has('page')).toBe(false);
       expect(isUnlocked(child, defaultCatalog, video)).toBe(true);
       const next = nextEpisode(defaultCatalog, video);
       expect(next?.id).toBe(course.videoIds[index + 1]);

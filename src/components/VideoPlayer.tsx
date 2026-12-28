@@ -67,13 +67,14 @@ export function VideoPlayer({ video, watched, hasQuiz, quizDone, nextEpisode, on
   const { profile, date, recordTime } = useApp();
   const [duration, setDuration] = useState(video.durationSec);
   const [playing, setPlaying] = useState(false);
-  const [fallback, setFallback] = useState(video.provider === 'bilibili');
+  const fallback = video.provider === 'bilibili';
+  const [error, setError] = useState('');
   const [visible, setVisible] = useState(!document.hidden);
   const limit = (profile.settings.dailyMinutes ?? 0) * 60;
   const left = limit - (profile.days[date]?.playerSeconds ?? 0);
   const expired = limit > 0 && left <= 0;
   const threshold = watchThreshold(fallback ? undefined : duration);
-  const counting = visible && !expired && !ended && !watched && (playing || fallback) && seconds < threshold;
+  const counting = visible && !expired && !error && !ended && !watched && (playing || fallback) && seconds < threshold;
 
   useEffect(() => {
     function change() { setVisible(!document.hidden); }
@@ -91,7 +92,7 @@ export function VideoPlayer({ video, watched, hasQuiz, quizDone, nextEpisode, on
   const saveTime = useRef(recordTime);
   saveTime.current = recordTime;
   useEffect(() => {
-    if (!limit || expired || ended || !visible) return;
+    if (!limit || expired || error || ended || !visible) return;
     let start = performance.now();
     function flush() {
       const elapsed = Math.floor((performance.now() - start) / 1000);
@@ -104,53 +105,46 @@ export function VideoPlayer({ video, watched, hasQuiz, quizDone, nextEpisode, on
       window.clearInterval(timer);
       flush();
     };
-  }, [profile.id, date, limit, left, expired, ended, visible]);
+  }, [profile.id, date, limit, left, expired, error, ended, visible]);
 
-  // Kid-safe playback: plain nocookie iframe first (works even if the YouTube
-  // script is blocked), then attach the IFrame API to that same iframe so we can
-  // take over the screen when the episode ends and hide the YouTube end screen.
+  // Release the official player before showing the in-app completion or error state.
   useEffect(() => {
-    if (expired || video.provider !== 'youtube' || !iframeRef.current) return;
+    if (expired || ended || error || video.provider !== 'youtube' || !iframeRef.current) return;
     let player: YTPlayer | undefined;
     let cancelled = false;
-    const grace = window.setTimeout(() => setFallback(true), 10000);
-    loadYouTubeApi()
-      .then((YT) => {
-        if (cancelled || !iframeRef.current) return;
-        player = new YT.Player(iframeRef.current, {
-          events: {
-            onReady: () => {
+    function fail(code?: number) {
+      if (cancelled) return;
+      setPlaying(false);
+      setError(code === 101 || code === 150 ? '这集不允许在这里播放。'
+        : code === 153 ? '播放器无法验证本站来源。'
+        : code === 100 ? '这集已下架或不公开。' : '这集暂时无法播放。');
+    }
+    const grace = window.setTimeout(() => fail(), 15000);
+    loadYouTubeApi().then(YT => {
+      if (cancelled || !iframeRef.current) return;
+      player = new YT.Player(iframeRef.current, {
+        events: {
+          onReady: () => window.clearTimeout(grace),
+          onError: (event: { data: number }) => fail(event.data),
+          onStateChange: (event: { data: number }) => {
+            if (cancelled) return;
+            if (event.data === 1) {
               window.clearTimeout(grace);
-              if (!cancelled) setFallback(false);
-            },
-            onStateChange: (event: { data: number }) => {
-              if (cancelled) return;
-              if (event.data === 1) {
-                window.clearTimeout(grace);
-                setFallback(false);
-                const length = player?.getDuration?.();
-                if (length) setDuration(length);
-              }
-              setPlaying(event.data === 1);
-              if (event.data === YT.PlayerState.ENDED) {
-                player?.pauseVideo?.();
-                setEnded(true);
-              }
-            },
+              const length = player?.getDuration?.();
+              if (length) setDuration(length);
+            }
+            setPlaying(event.data === 1);
+            if (event.data === YT.PlayerState.ENDED) setEnded(true);
           },
-        });
-      })
-      .catch(() => {
-        if (!cancelled) setFallback(true);
-        // Script blocked: the plain iframe still plays, we only lose the
-        // automatic end-of-episode takeover.
+        },
       });
+    }).catch(() => fail());
     return () => {
       window.clearTimeout(grace);
       cancelled = true;
       player?.destroy();
     };
-  }, [video.id, video.videoId, video.provider, expired]);
+  }, [video.id, video.videoId, video.provider, expired, error, ended]);
 
   const isYouTube = video.provider === 'youtube';
   const embedSrc = isYouTube
@@ -170,16 +164,19 @@ export function VideoPlayer({ video, watched, hasQuiz, quizDone, nextEpisode, on
 
       <div className="player-shell">
         <div className="player-frame">
-          {expired ? <div className="player-takeover"><b>今天的观看时间用完啦</b><span>休息一下，明天再来吧！</span></div> : video.provider === 'mp4' ? (
+          {expired ? <div className="player-takeover"><b>今天的观看时间用完啦</b><span>休息一下，明天再来吧！</span></div> : error ? (
+            <div className="player-takeover" role="alert"><b>{error}</b><span>请家长检查片源，或返回课程。</span></div>
+          ) : ended ? null : video.provider === 'mp4' ? (
             <video controls playsInline onLoadedMetadata={e => setDuration(e.currentTarget.duration)}
-              onPlaying={() => setPlaying(true)} onPause={() => setPlaying(false)} onWaiting={() => setPlaying(false)} onEnded={() => setEnded(true)} src={video.videoId} title={video.title} />
+              onError={() => setError('文件不存在或格式不支持。')} onPlaying={() => setPlaying(true)} onPause={() => setPlaying(false)} onWaiting={() => setPlaying(false)} onEnded={() => setEnded(true)} src={video.videoId} title={video.title} />
           ) : (
             <iframe
               key={video.id}
               ref={iframeRef}
               src={embedSrc}
               title={video.title}
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
+              sandbox={isYouTube ? undefined : 'allow-scripts allow-same-origin'}
+              allow="encrypted-media; fullscreen"
               referrerPolicy={isYouTube ? 'strict-origin-when-cross-origin' : 'no-referrer'}
               allowFullScreen
             />
@@ -197,7 +194,7 @@ export function VideoPlayer({ video, watched, hasQuiz, quizDone, nextEpisode, on
           {limit > 0 && <span className="pill">今日播放器剩余约 {Math.max(0, Math.ceil(left / 60))} 分钟</span>}
           {fallback && !expired && !watched && <p className="muted small">无法读取播放进度，请看完后自己确认。</p>}
           {!watched && hasQuiz && <button className="btn outline" onClick={onQuiz}>直接做小测</button>}
-          {watched ? (
+          {error ? <button className="btn outline" onClick={onBack}>返回课程</button> : watched ? (
             <>
               <div className="complete-head"><Icon name="checkCircle" size={24} /> 今天已经看过啦</div>
               {hasQuiz && !quizDone && (
@@ -226,7 +223,7 @@ export function VideoPlayer({ video, watched, hasQuiz, quizDone, nextEpisode, on
         </div>
 
         <p className="muted small">
-          没有画面时，请家长检查网络或视频是否允许播放。
+          遇到登录提示，请返回课程并告诉家长。
         </p>
       </div>
     </section>

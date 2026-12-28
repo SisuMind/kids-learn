@@ -16,7 +16,7 @@ const BV_ID = /^BV[0-9A-Za-z]{10}$/;
 const PLAYLIST_ID = /^[A-Za-z0-9_-]{10,40}$/;
 
 export function bilibiliEmbedUrl(videoId: string, page = 1): string {
-  return `https://player.bilibili.com/player.html?bvid=${encodeURIComponent(videoId)}&page=${Number.isSafeInteger(page) && page > 0 ? page : 1}&danmaku=0&high_quality=1`;
+  return `https://player.bilibili.com/player.html?bvid=${encodeURIComponent(videoId)}&p=${Number.isSafeInteger(page) && page > 0 ? page : 1}&danmaku=0&autoplay=0`;
 }
 
 export function embedUrlFor(provider: Provider, videoId: string, playlistId?: string): string {
