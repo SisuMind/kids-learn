@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { defaultCatalog } from '../data/defaultCatalog';
 import { clearPals, creditGroup, EVENT_PREFIX, publishPals, readEvents } from '../lib/palBridge';
+import { clearKidsHousehold, syncKidsHousehold } from '../lib/pals';
 import { today } from '../lib/date';
 import {
   addPlayerTime, createProfile,
@@ -33,6 +34,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [initial] = useState(loadState);
   const [state, setState] = useState(initial.state);
   const [warning, setWarning] = useState(initial.warning);
+  const [palWarning, setPalWarning] = useState('');
   const lastRaw = useRef(initial.raw);
   const blocked = useRef(Boolean(initial.warning));
   const restoring = useRef(false);
@@ -59,19 +61,29 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (blocked.current) return;
-    if (initial.raw !== null && state === initial.state) {
-      try {
-        if (localStorage.getItem(STORAGE_KEY) === initial.raw) publishPals(state);
-      } catch { setWarning('伙伴共享暂不可用'); }
-      return;
-    }
-    const result = saveState(state, lastRaw.current, restoring.current);
-    if (result.raw !== undefined) {
-      lastRaw.current = result.raw;
+    // Only mirror a successfully persisted snapshot. Reload retries interrupted
+    // transactions, including the first migration of an existing v1 archive.
+    let expected = initial.raw;
+    if (expected === null || state !== initial.state) {
+      const result = saveState(state, lastRaw.current, restoring.current);
+      setWarning(result.warning);
+      if (result.raw === undefined) return;
+      expected = result.raw;
+      lastRaw.current = expected;
       restoring.current = false;
-      try { publishPals(state); } catch { setWarning('进度已保存，但伙伴共享暂不可用'); return; }
     }
-    setWarning(result.warning);
+    const isCurrent = () => localStorage.getItem(STORAGE_KEY) === expected;
+    try {
+      if (!isCurrent()) return;
+      publishPals(state);
+    } catch { setWarning('伙伴共享暂不可用'); }
+    let cancelled = false;
+    syncKidsHousehold(state.profiles, isCurrent).then(status => {
+      if (!cancelled && status !== 'stale') setPalWarning('');
+    }).catch(() => {
+      if (!cancelled) setPalWarning('伙伴库暂不可用，进度已保存在原存档，下次打开会重试。');
+    });
+    return () => { cancelled = true; };
   }, [state, initial]);
 
   useEffect(() => {
@@ -158,8 +170,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
         restoring.current = true;
         setState(next);
       },
-      resetAll: () => {
+      resetAll: async () => {
         try {
+          // Keep the original intact if erasing the companion store fails.
+          const expected = lastRaw.current;
+          const isCurrent = () => localStorage.getItem(STORAGE_KEY) === expected;
+          if (typeof indexedDB !== 'undefined' && !await clearKidsHousehold(isCurrent)) {
+            setWarning('其他页面已更新进度，请刷新后再清除。');
+            return;
+          }
+          if (!isCurrent()) {
+            setWarning('其他页面已更新进度，请刷新后再清除。');
+            return;
+          }
           clearPals();
           localStorage.removeItem(PREVIOUS_KEY);
           localStorage.removeItem(STORAGE_KEY);
@@ -173,7 +196,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     };
   }, [state, date]);
 
-  return <AppContext.Provider value={value}>{warning && <div className="storage-warning" role="alert">{warning}</div>}
+  return <AppContext.Provider value={value}>{(warning || palWarning) && <div className="storage-warning" role="alert">{warning || palWarning}</div>}
     {children}</AppContext.Provider>;
 }
 

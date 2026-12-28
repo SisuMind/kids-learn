@@ -140,3 +140,4 @@ export declare function createConnection(): {
     disconnect: () => void;
 };
 export declare function registerPal(): void;
+export * from './storage';
