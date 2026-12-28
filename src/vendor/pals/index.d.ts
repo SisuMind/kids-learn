@@ -143,5 +143,5 @@ export interface Summary {
     coat: Coat;
     level: number;
 }
-export declare function registerPal(): void;
+export * from './actor';
 export * from './storage';

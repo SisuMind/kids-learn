@@ -150,3 +150,17 @@ it('transfers an invited pal once and revokes persistent links without touching 
   publishPals(state);
   expect(reload.current()).toBeUndefined();
 });
+
+it('previews four shapes while selecting the correct saved stage and keeping the wallet intact',()=>{
+  storage()
+  const state=createInitialState()
+  const child=state.profiles[0]!
+  child.pet.species='cactus'
+  child.pet.careCount=10
+  localStorage.setItem('kids-learn:v1',JSON.stringify(state))
+  const html=renderToStaticMarkup(<AppProvider><PetView /></AppProvider>)
+  for (const n of [0,1,2,3]) expect(html).toContain('pals/cactus-'+n+'.svg')
+  expect(html).toContain('level="2"')
+  expect(html).toContain('aria-current="step"')
+  expect(localStorage.getItem('kids-learn:v1')).toBe(JSON.stringify(state))
+})

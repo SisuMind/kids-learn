@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useApp } from '../state/AppContext';
 import { availableStars, feedPet, wearCoat } from '../lib/engine';
-import { bondOf, spendTime, wallet, carePreview, homes, homeIds, ownsHome, useHome, coatIds, coats, garden, isPlant, ownsCoat, pals, selectPal, species, stageLabel } from '../lib/pals';
+import { bondOf, spendTime, wallet, carePreview, homes, homeIds, ownsHome, useHome, coatIds, coats, garden, isPlant, ownsCoat, pals, selectPal, species, stageIndex, stageFile, stageLabel } from '../lib/pals';
 import type { Coat, ShopItem } from '../types';
 import { Icon } from './Icons';
 import { palImage, PetArt } from './PetArt';
@@ -10,6 +10,7 @@ export function PetView() {
   const { profile, catalog, date, updateProfile } = useApp();
   const { pet } = profile;
   const active = pet.species ?? 'fox';
+  const [reaction, setReaction] = useState('');
   const [message, setMessage] = useState('');
   const [name, setName] = useState(pet.name);
   const [preview, setPreview] = useState<Coat | null>(null);
@@ -21,12 +22,21 @@ export function PetView() {
   const home = profile.home ?? 'meadow';
   const goal = profile.goal;
   const plant = isPlant(active);
-  const next = [3, 10, 25].find(n => n > pet.careCount);
+  const milestones = [0,3,10,25];
+  const level = stageIndex(pet.careCount);
+  const next = milestones[level+1];
+  const [peek,setPeek] = useState<number | null>(null);
+  const shown = peek ?? level;
+  const stageName = (i:number) => stageLabel({...pet,careCount:milestones[i]!});
   function care(item: ShopItem) {
-    const { reason } = carePreview(profile, item, date);
+    const { reason, free } = carePreview(profile, item, date);
     if (reason) { setMessage(reason); return; }
     updateProfile(p => feedPet(p, item, date).profile);
-    setPreview(null);
+    setPreview(null); setPeek(null);
+    const grown = !free && pet.careCount + 1 === next;
+    const kind = grown ? 'grow' : item.water > 0 && item.water > item.food ? 'water' : 'food';
+    setReaction(kind + ':' + pet.careCount);
+    if (grown) { setMessage(pet.name+'长大啦！进入「'+stageName(level+1)+'」阶段。'); return; }
     setMessage(`${pet.name}收到了${item.name}，谢谢你！`);
   }
   return (
@@ -42,7 +52,7 @@ export function PetView() {
             if (id === active) return;
             updateProfile(p => selectPal(p, id, date));
             setName(profile.resting?.[id]?.name ?? pals[id][0]);
-            setMessage(''); setPreview(null);
+            setMessage(''); setPreview(null); setPeek(null); setReaction('');
           }}>
             <img src={palImage(id)} alt="" />
             <b>{pals[id][0]}</b><small lang="fi">{pals[id][1]}</small>
@@ -53,10 +63,20 @@ export function PetView() {
       <section className="pet-hero card">
         <div className={`pet-stage-art scene-${home}`}>
           <span className="scene-label">{homes[home].label}</span>
-          <PetArt pet={{...pet, coat: colour}} size={204}/>
-          <b>{preview ? '试穿中 · ' + coats[colour].label : pet.name + ' · ' + stageLabel(pet)}</b>
+          <PetArt pet={{...pet, coat: colour, careCount: milestones[shown]!}} size={204} reaction={reaction}/>
+          <b>{peek !== null ? '造型预览 · ' + stageName(shown) : preview ? '试穿中 · ' + coats[colour].label : pet.name + ' · ' + stageLabel(pet)}</b>
         </div>
         <div className="pet-info">
+          <div className="pal-trail" role="group" aria-label="成长造型预览">
+            {milestones.map((count,i) => <button type="button" key={count}
+              aria-pressed={shown===i} aria-current={level===i ? 'step' : undefined}
+              onClick={() => {setReaction(''); setPeek(level===i || i===peek ? null : i);}}>
+              <img src={import.meta.env.BASE_URL+'pals/'+stageFile(active,i)} alt="" width="48" height="48"/>
+              <strong>{stageName(i)}</strong>
+              <small>{level===i?'当前':count+' 次'}</small>
+            </button>)}
+          </div>
+          {peek!==null && <button type="button" className="btn ghost" onClick={()=>setPeek(null)}>返回当前造型</button>}
           <form className="pal-name" onSubmit={event => {
             event.preventDefault();
             if (!name.trim()) return;
@@ -73,6 +93,7 @@ export function PetView() {
             <div className="bar-row"><Icon name="paw" size={18}/><span>亲密度</span><div className="bar mood"><i style={{width: bondOf(pet)+'%'}}/></div><b>{bondOf(pet)}</b></div>
           </div>
           <button className="btn outline" disabled={played} onClick={() => {
+            setPeek(null); setReaction('play:'+date);
             updateProfile(p => spendTime(p,date));
             setMessage(`和${pet.name}度过了一段快乐时光！`);
           }}>{played ? '今天已陪伴' : (plant ? '说说话 · 免费' : '一起玩 · 免费')}</button>
@@ -80,7 +101,7 @@ export function PetView() {
           <h2>星星衣柜</h2>
           <div className="row gap">
             {coatIds.map(id => <button key={id} className={'chip ' + (id === colour ? 'active' : '')}
-              aria-pressed={colour === id} onClick={() => setPreview(id)}>
+              aria-pressed={colour === id} onClick={() => { setPeek(null); setPreview(id); }}>
               {coats[id].label}{ownsCoat(profile,id) ? '' : ' · ' + coats[id].price + '★'}
             </button>)}
           </div>

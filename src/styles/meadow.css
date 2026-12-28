@@ -78,9 +78,9 @@ progress::-moz-progress-bar { background:#6756e2 }
 .row.gap,.section-head { flex-wrap:wrap }
 @media (prefers-reduced-motion:no-preference) {
   .mission,.shortcuts button,.video-card { transition:transform .2s }
-  .pet-stage-art .pal-art { animation:bob 3s ease-in-out infinite }
+
   .result-stars,.complete .sticker span { animation:pop .45s ease-out }
-  @keyframes bob { 50% { transform:translateY(-6px) } }
+
   @keyframes pop { 50% { transform:scale(1.12) rotate(-6deg) } }
 }
 @media (min-width:821px) and (max-width:1030px) {
@@ -190,3 +190,10 @@ progress::-moz-progress-bar { background:#6756e2 }
 .scene-lights { background:#24346e url('../assets/lights.svg') center/cover }
 .pet-stage-art .scene-label,.pet-stage-art>b { background:#fffdf1ea; padding:3px 14px; border-radius:16px }
 .saving-goal { margin-block:12px; background:#edf9f3; padding:14px; border-radius:14px }
+.pal-trail { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; margin:0 0 12px }
+.pal-trail button { display:grid; justify-items:center; align-content:start; gap:2px; min-width:0; padding:5px 1px; background:#fffaf0; border:2px solid transparent; border-radius:14px; font-size:clamp(11px,2.8vw,14px); color:inherit }
+.pal-trail img { max-width:100%; height:auto }
+.pal-trail button[aria-current] { background:#e0f7ed; color:#165d53 }
+.pal-trail button[aria-pressed=true] { border-color:#208474 }
+.pal-trail button:focus-visible { outline:3px solid #175f76; outline-offset:2px }
+.pal-trail small { font-size:12px }
