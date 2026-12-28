@@ -1,4 +1,5 @@
-import { useMemo } from 'react';
+import { modes, scheduleWeek } from '../lib/schedule';
+import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../state/AppContext';
 import { chooseDailyTasks, getDay, streakInfo } from '../lib/engine';
 import { Icon } from './Icons';
@@ -20,6 +21,14 @@ const stickers: Record<string, string> = {
 
 export function KidHome({ onOpenWeek, onOpenVideo, onOpenQuiz, onGoPet, onGoGrowth }: KidHomeProps) {
   const { profile, catalog, date } = useApp();
+  const [hour, setHour] = useState(() => new Date().getHours());
+  useEffect(() => {
+    const timer = window.setInterval(() => setHour(new Date().getHours()), 60000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const greeting = hour < 6 ? '夜深了' : hour < 12 ? '早上好' : hour < 18 ? '下午好' : '晚上好';
+  const { days, today, mode } = scheduleWeek(profile, date);
+  const plan = days[today]!;
   const day = getDay(profile, date);
   const tasks = useMemo(() => chooseDailyTasks(profile, catalog, date), [profile, catalog, date]);
   const byId = useMemo(() => new Map(catalog.videos.map(v => [v.id, v])), [catalog]);
@@ -38,12 +47,12 @@ export function KidHome({ onOpenWeek, onOpenVideo, onOpenQuiz, onGoPet, onGoGrow
       <section className="meadow">
         <div className="welcome">
           <button className="streak" onClick={onGoGrowth}><span aria-hidden="true">🔥</span>
-            {streak.current ? `连续学习 ${streak.current} 天` : '今天也来学习吧'} · 我的成长 ›</button>
-          <h1>{finished ? '视频任务完成啦！' : `你好，${profile.name}！`}</h1>
-          <p>{finished ? `去极光森林看看${pet.name}吧！` : '做小测攒星星，也可以先看视频！'}</p>
+            {streak.current ? `连续 ${streak.current} 天 · ` : ''}我的成长 ›</button>
+          <h1>{greeting}，{profile.name}！</h1>
+          <p>{Number(date.slice(5, 7))}月{Number(date.slice(8))}日 {plan.label} · {modes[mode]}</p>
           <div className="journey">
-            <div><b>视频与小测</b><strong>{done} / {total}</strong></div>
-            <progress value={done} max={total || 1} aria-label="视频与小测完成进度" />
+            <div><b>今日安排</b><strong>{plan.count} / {plan.items.length}</strong></div>
+            <progress value={plan.count} max={plan.items.length} aria-label="今日安排完成进度" />
           </div>
         </div>
       </section>
@@ -54,7 +63,7 @@ export function KidHome({ onOpenWeek, onOpenVideo, onOpenQuiz, onGoPet, onGoGrow
         <PetArt pet={pet} size={64} /><b>视频任务完成！和{pet.name}一起庆祝吧</b>
       </button>}
       <div className="mission-title">
-        <h2><span aria-hidden="true">🎯</span> 今日任务</h2>
+        <h2><span aria-hidden="true">🎯</span> 今日任务 <small>{done}/{total}</small></h2>
         <span>今天已收集 <Icon name="star" size={18}/> {day.starsEarned}</span>
       </div>
       {review && <section className="card warm review">

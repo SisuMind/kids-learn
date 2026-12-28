@@ -1,3 +1,4 @@
+import { GrowthView } from '../src/components/GrowthView';
 import { removeProfile } from '../src/lib/storage';
 import { today } from '../src/lib/date';
 import { Timetable, WeekEditor } from '../src/components/Timetable';
@@ -177,6 +178,9 @@ it.each(['summer', 'school'] as const)('shares %s tasks between home and week, k
   expect(home).toContain('今日安排');
   expect(home).toContain('拼图');
   expect(home).toContain('1 / 4');
+  const growth = renderToStaticMarkup(<AppProvider><GrowthView /></AppProvider>);
+  expect(growth).toContain('拼图已完成');
+  expect(growth).toContain('晨读未完成');
   const week = renderToStaticMarkup(<AppProvider><Timetable /></AppProvider>);
   expect(week).toContain('本周完成 1 / 28');
   expect(week).toContain(mode === 'summer' ? '傍晚活动' : '睡前时光');

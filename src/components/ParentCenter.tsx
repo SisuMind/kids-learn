@@ -77,12 +77,17 @@ function ProfileActions({ child }: { child: Profile }) {
   </>;
 }
 
+const sections = [
+  ['profiles', '孩子档案'], ['week', '课程安排'], ['tasks', '学习任务'],
+  ['collections', '课程管理'], ['pet', '伙伴设置'], ['time', '时间管理'], ['backup', '安全备份'],
+] as const;
+
 export function ParentCenter() {
   const { state, profile, catalog, date, updateCatalog, addProfile, setActiveProfile, updateProfile, verifyPin, setPin, replaceState, resetAll } = useApp();
   const [unlocked, setUnlocked] = useState(false);
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState('');
-  const [tab, setTab] = useState<'import' | 'profiles' | 'collections' | 'backup'>('import');
+  const [tab, setTab] = useState<typeof sections[number][0]>('profiles');
 
   const [rawLines, setRawLines] = useState('');
   const [categoryId, setCategoryId] = useState(catalog.categories[0]?.id ?? 'english');
@@ -223,15 +228,22 @@ export function ParentCenter() {
           <h1><Icon name="parent" /> 家长中心</h1>
           <button type="button" className="btn tiny ghost" onClick={() => setUnlocked(false)}>锁定</button>
         </div>
-        <p className="muted small">导入时可选「仅本机私密」或「可共享」：私密视频只留在当前浏览器；可共享视频需导出 <code>catalog.json</code> 并提交到仓库，才会同步给所有设备。</p>
-        <div className="chip-row">
-          {([['import', '导入视频'], ['profiles', '孩子与任务'], ['collections', '课程管理'], ['backup', '备份与安全']] as const).map(([key, label]) => (
-            <button key={key} type="button" className={`chip ${tab === key ? 'active' : ''}`} onClick={() => setTab(key)}>{label}</button>
-          ))}
-        </div>
       </section>
+      <div className="parent-layout">
+        <nav className="parent-nav" aria-label="家长工具">
+          {sections.map(([key, label]) =>
+            <button key={key} type="button" aria-current={tab === key ? 'page' : undefined}
+              onClick={() => setTab(key)}>{label}</button>)}
+        </nav>
+        <div className="page-stack">
+          {['week', 'tasks', 'pet', 'time'].includes(tab) &&
+            <label className="admin-child">正在管理
+              <select value={profile.id} onChange={e => setActiveProfile(e.target.value)}>
+                {state.profiles.map(p => <option key={p.id} value={p.id}>{avatars[p.avatar]} {p.name}</option>)}
+              </select>
+            </label>}
 
-      {tab === 'import' && (
+      {tab === 'collections' && (
         <section className="card">
           <h2><Icon name="upload" /> 批量导入视频链接</h2>
           <p className="muted small">每行一个链接，可用 <code>链接 | 自定义标题</code>。支持 YouTube（watch / youtu.be / shorts / embed）、B 站 BV 链接和本站 media/ 下的 MP4。</p>
@@ -328,6 +340,9 @@ export function ParentCenter() {
               <button type="button" className="btn primary" disabled={!newName.trim()} onClick={() => { addProfile(newName.trim(), newAvatar); setNewName(''); }}><Icon name="plus" /> 添加孩子</button>
             </div>
           </section>
+        </>
+      )}
+      {tab === 'pet' && (
           <section className="card">
             <h2>学习伙伴 · {profile.name}</h2>
             <label className="check-inline"><input type="checkbox" checked={!profile.blockPalDock}
@@ -341,7 +356,11 @@ export function ParentCenter() {
               onChange={e => { const sharePal = e.target.checked; updateProfile(p => ({ ...p, sharePal })); }} />
               允许本机 Finnish Learn 连接这个孩子的伙伴</label>
             <p className="small muted">仅在同一站点和浏览器共享档案编号、伙伴昵称、形象、装扮和阶段。请勿用真名作昵称。到 Finnish Learn 的「我的」选择伙伴，首次完成一个普通新组可得 2 颗伙伴星，受每日上限约束。</p>
-            <hr />
+          </section>
+      )}
+      {tab === 'time' && (
+          <section className="card">
+            <h2>时间管理</h2>
             <label className="field compact">每日播放器前台时间
               <select value={profile.settings.dailyMinutes ?? 0} onChange={e => updateProfile(p => ({
                 ...p, settings: { ...p.settings, dailyMinutes: Number(e.target.value) }
@@ -350,32 +369,35 @@ export function ParentCenter() {
               </select>
             </label>
             <p className="small muted">暂停也计入前台时间，切到后台暂停计时。到时关闭播放，仍可做题。</p>
-            <h2>当前孩子的每日任务（{state.profiles.find((p) => p.id === state.activeProfileId)?.name}）</h2>
+          </section>
+      )}
+      {tab === 'tasks' && (
+          <section className="card">
+            <h2>每日学习任务</h2>
             <div className="row gap wrap">
               <label className="field compact"><span>每天看几个视频</span>
                 <select
-                  value={state.profiles.find((p) => p.id === state.activeProfileId)?.settings.videosPerDay ?? 2}
+                  value={profile.settings.videosPerDay ?? 2}
                   onChange={(e) => updateProfile((p) => ({ ...p, settings: { ...p.settings, videosPerDay: Number(e.target.value), quizPerDay: Math.min(p.settings.quizPerDay, Number(e.target.value)) } }))}
                 >{[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n} 个</option>)}</select>
               </label>
               <label className="field compact"><span>每天几次小测</span>
                 <select
-                  value={state.profiles.find((p) => p.id === state.activeProfileId)?.settings.quizPerDay ?? 2}
+                  value={profile.settings.quizPerDay ?? 2}
                   onChange={(e) => updateProfile((p) => ({ ...p, settings: { ...p.settings, quizPerDay: Number(e.target.value) } }))}
                 >{[0, 1, 2, 3, 4].map((n) => <option key={n} value={n}>{n} 次</option>)}</select>
               </label>
               <label className="field compact"><span>每日星星上限</span>
                 <select
-                  value={state.profiles.find((p) => p.id === state.activeProfileId)?.settings.dailyStarCap ?? 12}
+                  value={profile.settings.dailyStarCap ?? 12}
                   onChange={(e) => updateProfile((p) => ({ ...p, settings: { ...p.settings, dailyStarCap: Number(e.target.value) } }))}
                 >{[6, 9, 12, 18, 24].map((n) => <option key={n} value={n}>{n} 颗</option>)}</select>
               </label>
             </div>
             <p className="muted small">观看只记进度。小测按成绩提高补差，每组最多 3 星。每天首次订正到期错题另得 1 星，均受每日上限约束。</p>
           </section>
-          <WeekEditor key={profile.id} />
-        </>
       )}
+      {tab === 'week' && <WeekEditor key={profile.id} />}
 
       {tab === 'collections' && (
         <section className="card">
@@ -454,6 +476,8 @@ export function ParentCenter() {
           </section>
         </>
       )}
+        </div>
+      </div>
     </div>
   );
 }

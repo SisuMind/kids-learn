@@ -1,3 +1,4 @@
+import { scheduleWeek, modes } from '../lib/schedule';
 import { useApp } from '../state/AppContext';
 import { evaluateBadges, growthStats } from '../lib/engine';
 import { stageLabel } from '../lib/pals';
@@ -58,6 +59,7 @@ function exportPoster(name: string, stats: ReturnType<typeof growthStats>, stage
 
 export function GrowthView() {
   const { profile, catalog, date } = useApp();
+  const plan = scheduleWeek(profile, date);
   const stats = growthStats(profile, catalog, date);
   const badges = evaluateBadges(profile, catalog, date);
   const stage = { name: stageLabel(profile.pet) };
@@ -86,6 +88,18 @@ export function GrowthView() {
         </div>
       </section>
 
+      <section className="card">
+        <h2>本周打卡 · {modes[plan.mode]}</h2>
+        <div className="habit-week">
+          {plan.days.map(day => <div key={day.key} className={day.key === date ? 'current' : ''}>
+            <b>{day.label}</b>
+            {day.items.map(item => <span key={item.id} title={item.name}
+              aria-label={item.name + (item.done ? '已完成' : '未完成')}>{item.done ? '✓' : '·'}</span>)}
+            <small>{day.count}/{day.items.length}</small>
+          </div>)}
+        </div>
+        <p className="muted small">每列按当天课表顺序排列。打卡不增加星星或连续学习天数。</p>
+      </section>
       <section className="card">
         <h2>最近 7 天</h2>
         <div className="mini-stats">
