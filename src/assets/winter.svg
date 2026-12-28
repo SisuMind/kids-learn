@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 370 150">
+  <defs>
+    <g id="fir">
+      <path fill="#509aab" d="M0 0l-29 76h58z"/>
+      <path fill="#effaff" d="M0 0l-18 46 12-5 6 7 9-8 10 7z"/>
+    </g>
+  </defs>
+  <circle cx="115" cy="53" r="27" fill="#ffdc84"/>
+  <path fill="#a9cdee" d="M0 150Q115 18 370 98V150"/>
+  <use href="#fir" transform="translate(136 61) scale(.8)"/>
+  <use href="#fir" transform="translate(93 83) scale(.6)"/>
+  <use href="#fir" transform="translate(320 22) scale(1.25)"/>
+  <use href="#fir" transform="translate(362 57)"/>
+  <path fill="#eaf7ff" d="M0 150Q86 90 210 115T370 105V150"/>
+  <path stroke="#875948" stroke-width="5" stroke-linecap="round" fill="none" d="M201 114l-36-25m7 5V81m83 33 34-27m-8 6V79"/>
+  <g fill="white">
+    <circle cx="226" cy="123" r="41"/><circle cx="226" cy="70" r="32"/>
+    <circle cx="170" cy="32" r="4"/><circle cx="275" cy="49" r="3"/><circle cx="61" cy="72" r="4"/><circle cx="352" cy="24" r="4"/>
+  </g>
+  <path stroke="#fc7858" stroke-width="13" stroke-linecap="round" fill="none" d="M200 92q26 10 52 0m-9 5 9 25"/>
+  <g fill="#303760">
+    <circle cx="213" cy="70" r="3"/><circle cx="237" cy="70" r="3"/>
+    <circle cx="226" cy="114" r="4"/><circle cx="226" cy="130" r="4"/>
+  </g>
+  <path fill="#ff9634" d="M228 73v8l-19-4z"/>
+  <g fill="#ffb7aa"><ellipse cx="204" cy="77" rx="5" ry="3"/><ellipse cx="245" cy="77" rx="5" ry="3"/></g>
+  <g transform="rotate(9 226 51)">
+    <path fill="#6255c5" d="M195 52q31-68 62 0"/>
+    <rect x="189" y="44" width="74" height="14" rx="7" fill="#8976ed"/>
+    <circle cx="226" cy="15" r="10" fill="white"/>
+  </g>
+  <path fill="white" d="M70 150Q212 128 370 141V150"/>
+</svg>

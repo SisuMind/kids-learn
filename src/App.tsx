@@ -12,13 +12,16 @@ import { PetView } from './components/PetView';
 import { GrowthView } from './components/GrowthView';
 import { ParentCenter } from './components/ParentCenter';
 
-type Tab = 'home' | 'library' | 'pet' | 'growth' | 'parent';
+import { Timetable } from './components/Timetable';
+
+type Tab = 'week' | 'home' | 'library' | 'pet' | 'growth' | 'parent';
 type Focus = { kind: 'video' | 'quiz'; videoId: string } | null;
 
 const avatars = { fox: '🦊', bear: '🐻', owl: '🦉', cat: '🐱', rabbit: '🐰' };
 
 const tabs: Array<{ id: Tab; label: string; icon: string }> = [
   { id: 'home', label: '今日', icon: 'home' },
+  { id: 'week', label: '课表', icon: 'calendar' },
   { id: 'library', label: '视频库', icon: 'library' },
   { id: 'pet', label: '伙伴', icon: 'paw' },
   { id: 'growth', label: '成长', icon: 'growth' },
@@ -146,7 +149,9 @@ function Shell() {
             onFinish={(answers) => handleQuizFinish(focusVideo, answers)}
           />
         ) : tab === 'home' ? (
-          <KidHome onOpenVideo={openVideo} onOpenQuiz={openQuiz} onGoPet={() => navigate('pet')} onGoGrowth={() => navigate('growth')} />
+          <KidHome onOpenWeek={() => navigate('week')} onOpenVideo={openVideo} onOpenQuiz={openQuiz} onGoPet={() => navigate('pet')} onGoGrowth={() => navigate('growth')} />
+        ) : tab === 'week' ? (
+          <Timetable key={profile.id + date} />
         ) : tab === 'library' ? (
           <VideoLibrary onOpenVideo={openVideo} onOpenQuiz={openQuiz} />
         ) : tab === 'pet' ? (

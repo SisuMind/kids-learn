@@ -95,6 +95,11 @@ export interface Profile extends PalProfile {
   createdAt: string;
   settings: TaskSettings;
   days: Record<string, DailyRecord>;
+  scheduleMode?: 'winter' | 'summer' | 'school';
+  summerPlan?: string[][];
+  schoolPlan?: string[][];
+  weeklyPlan?: string[][];
+  weekChecks?: Record<string, string>;
   videos: Record<string, VideoProgress>;
   wrongQueue: WrongItem[];
   hidePal?: boolean;

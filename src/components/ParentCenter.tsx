@@ -1,3 +1,4 @@
+import { WeekEditor } from './Timetable';
 import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../state/AppContext';
 import { defaultCatalog } from '../data/defaultCatalog';
@@ -322,6 +323,7 @@ export function ParentCenter() {
             </div>
             <p className="muted small">观看只记进度。小测按成绩提高补差，每组最多 3 星。每天首次订正到期错题另得 1 星，均受每日上限约束。</p>
           </section>
+          <WeekEditor key={profile.id} />
         </>
       )}
 

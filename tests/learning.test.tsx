@@ -1,3 +1,5 @@
+import { today } from '../src/lib/date';
+import { Timetable, WeekEditor } from '../src/components/Timetable';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import App from '../src/App';
@@ -130,4 +132,51 @@ it('adds the forest course once to v2 backups without resetting local settings',
   expect(catalog.collections.filter(c => c.id === 'course-green-forest')).toHaveLength(1);
   expect(catalog.collections[0]!.sequential).toBe(false);
   expect(catalog.videos.find(v => v.id === 'local')?.visibility).toBe('private');
+});
+
+describe('timetable', () => {
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('shows Monday through Sunday across New Year and starts with 28 activities', () => {
+    vi.useFakeTimers().setSystemTime(new Date(2027, 0, 3, 12));
+    mockStorage();
+    const html = renderToStaticMarkup(<AppProvider><Timetable /></AppProvider>);
+    expect(html).toContain('12/28 — 01/03');
+    expect(html).toContain('本周完成 0 / 28');
+    expect(html.match(/看动画片<\/span>/g)).toHaveLength(4);
+  });
+
+  it('loads parent edits but only counts matching activities in the current week', () => {
+    vi.useFakeTimers().setSystemTime(new Date(2026, 11, 28, 12));
+    const state = createInitialState();
+    const child = state.profiles[0]!;
+    child.weeklyPlan = [['亲子读经', '练习书法', '画画', '跳绳']];
+    child.weekChecks = {
+      '2026-12-21:0': '亲子读经',
+      '2026-12-28:0': '亲子读经',
+      '2026-12-28:1': '练写五个字',
+    };
+    mockStorage(serializeBackup(state));
+    const html = renderToStaticMarkup(<AppProvider><Timetable /><WeekEditor /></AppProvider>);
+    expect(html).toContain('本周完成 1 / 28');
+    expect(html).toContain('练习书法</span>');
+    expect(html).toContain('value="亲子读经"');
+  });
+});
+
+it.each(['summer', 'school'] as const)('shares %s tasks between home and week, keeping winter checks separate', mode => {
+  const state = createInitialState();
+  const child = state.profiles[0]!;
+  child.scheduleMode = mode;
+  const date = today();
+  child[mode === 'summer' ? 'summerPlan' : 'schoolPlan'] = Array.from({length: 7}, () => ['晨读', '拼图']);
+  child.weekChecks = { [date + ':0']: '晨读', [mode + ':' + date + ':1']: '拼图' };
+  mockStorage(serializeBackup(state));
+  const home = renderToStaticMarkup(<App />);
+  expect(home).toContain('今日安排');
+  expect(home).toContain('拼图');
+  expect(home).toContain('1 / 4');
+  const week = renderToStaticMarkup(<AppProvider><Timetable /></AppProvider>);
+  expect(week).toContain('本周完成 1 / 28');
+  expect(week).toContain(mode === 'summer' ? '傍晚活动' : '睡前时光');
 });

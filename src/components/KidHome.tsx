@@ -2,12 +2,14 @@ import { useMemo } from 'react';
 import { useApp } from '../state/AppContext';
 import { chooseDailyTasks, getDay, streakInfo } from '../lib/engine';
 import { Icon } from './Icons';
+import { Timetable } from './Timetable';
 import { PetArt } from './PetArt';
 import type { VideoItem } from '../types';
 
 interface KidHomeProps {
   onOpenVideo: (video: VideoItem) => void;
   onOpenQuiz: (video: VideoItem) => void;
+  onOpenWeek: () => void;
   onGoPet: () => void;
   onGoGrowth: () => void;
 }
@@ -16,7 +18,7 @@ const stickers: Record<string, string> = {
   english: '🐰', drawing: '🎨', finnish: '🦌', math: '🧮', science: '🔭', music: '🎵',
 };
 
-export function KidHome({ onOpenVideo, onOpenQuiz, onGoPet, onGoGrowth }: KidHomeProps) {
+export function KidHome({ onOpenWeek, onOpenVideo, onOpenQuiz, onGoPet, onGoGrowth }: KidHomeProps) {
   const { profile, catalog, date } = useApp();
   const day = getDay(profile, date);
   const tasks = useMemo(() => chooseDailyTasks(profile, catalog, date), [profile, catalog, date]);
@@ -37,17 +39,19 @@ export function KidHome({ onOpenVideo, onOpenQuiz, onGoPet, onGoGrowth }: KidHom
         <div className="welcome">
           <button className="streak" onClick={onGoGrowth}><span aria-hidden="true">🔥</span>
             {streak.current ? `连续学习 ${streak.current} 天` : '今天也来学习吧'}</button>
-          <h1>{finished ? '今天完成啦！' : `你好，${profile.name}！`}</h1>
+          <h1>{finished ? '视频任务完成啦！' : `你好，${profile.name}！`}</h1>
           <p>{finished ? `去极光森林看看${pet.name}吧！` : '做小测攒星星，也可以先看视频！'}</p>
           <div className="journey">
-            <div><b>今日进度</b><strong>{done} / {total}</strong></div>
-            <progress value={done} max={total || 1} aria-label="今日任务完成进度" />
+            <div><b>视频与小测</b><strong>{done} / {total}</strong></div>
+            <progress value={done} max={total || 1} aria-label="视频与小测完成进度" />
           </div>
         </div>
       </section>
 
+      <Timetable onOpenWeek={onOpenWeek} />
+
       {finished && <button className="forest-finish" onClick={onGoPet}>
-        <PetArt pet={pet} size={64} /><b>任务完成！和{pet.name}一起庆祝吧</b>
+        <PetArt pet={pet} size={64} /><b>视频任务完成！和{pet.name}一起庆祝吧</b>
       </button>}
       <div className="mission-title">
         <h2><span aria-hidden="true">🎯</span> 今日任务</h2>

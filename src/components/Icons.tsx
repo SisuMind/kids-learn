@@ -1,6 +1,7 @@
 import type { SVGProps } from 'react';
 
 const paths: Record<string, string> = {
+  calendar: 'M4 5h16v16H4zM8 3v4M16 3v4M4 10h16M9 15l2 2 4-4',
   star: 'M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5-4.8-4.6 6.6-.9z',
   home: 'M3 10.5L12 3l9 7.5V21h-6v-6H9v6H3z',
   library: 'M4 4h6v16H4zM11 4h5v16h-5zM17.5 5l3 .8-3.3 14-3-.8z',

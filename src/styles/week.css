@@ -1,0 +1,86 @@
+@media (min-width:821px) {
+  .topbar .tabbar { max-width:none }
+}
+@media (min-width:821px) and (max-width:960px) {
+  .topbar .tab { flex-direction:column; gap:0; padding:5px 10px }
+}
+.timetable header {
+  padding:20px 32px; border-radius:26px; color:#333773;
+  background:url('../assets/winter.svg') right bottom / auto 100% no-repeat, linear-gradient(110deg,#ebe7ff,#cbecff);
+}
+.timetable header strong { font-size:14px; letter-spacing:1px; color:#5148a0 }
+.timetable h1 { margin:4px 0 10px; letter-spacing:2px }
+.timetable header div { display:flex; align-items:center; gap:12px; font-weight:700; font-size:14px }
+.timetable progress { width:150px; height:12px; appearance:none; border:none; border-radius:20px; overflow:hidden; background:white }
+.timetable progress::-webkit-progress-bar { background:white }
+.timetable progress::-webkit-progress-value { background:var(--blue); border-radius:20px }
+.week-tools { display:flex; align-items:center; justify-content:space-between; margin:12px 0; color:var(--muted); font-weight:600; font-size:14px }
+.week-tools button { border:1px solid var(--line); border-radius:14px; padding:8px 16px; background:white; color:var(--blue) }
+.week-board.card { padding:12px }
+.week-row { display:grid; grid-template-columns:86px repeat(4,minmax(0,1fr)); gap:9px; padding:5px; align-items:stretch; border-radius:18px }
+.week-row b { align-self:center; text-align:center }
+.timetable small { display:block; font-size:12px; font-weight:600; line-height:1.5 }
+.week-head { padding-bottom:10px }
+.week-row small { color:var(--muted) }
+.week-row.current { box-shadow:inset 0 0 0 2px #9281ee; background:#f5f2ff }
+.current b,.current b small { color:var(--blue) }
+.week-row button {
+  display:flex; align-items:center; justify-content:space-between; gap:5px; padding:10px 14px;
+  border:0; border-radius:14px; font-weight:700; text-align:left; overflow-wrap:anywhere;
+  background:#eeeaff; color:#59409d
+}
+.week-row button:nth-of-type(2) { background:#e4f2ff; color:#27568c }
+.week-row button:nth-of-type(3) { background:#fff0d6; color:#885012 }
+.week-row button:nth-of-type(4) { background:#dff7ec; color:#186357 }
+.week-row button:hover { box-shadow:inset 0 0 0 2px currentColor }
+.week-row i { display:grid; place-items:center; width:22px; height:22px; border-radius:50%; border:2px solid currentColor; background:white; flex:none }
+.week-row [aria-pressed=true] i { color:white; background:var(--teal); border-color:var(--teal) }
+.week-row [aria-pressed=true] span { text-decoration:line-through; opacity:.75 }
+.week-switch,.week-row button small { display:none }
+.week-editor > div { display:grid; grid-template-columns:repeat(auto-fit,minmax(215px,1fr)); gap:14px; margin:16px 0 }
+.week-editor input { display:block; width:100% }
+@media screen and (max-width:820px) {
+  .timetable header { padding:18px; background-size:auto 68%,cover; background-position:right -30px bottom,center }
+  .timetable h1 { font-size:24px }
+  .timetable progress { width:70px }
+  .week-tools { font-size:12px }
+  .week-tools button { padding:7px 9px }
+  .week-switch { display:flex; gap:4px; margin-bottom:12px }
+  .week-switch button { flex:1; padding:8px 0; background:white; border:1px solid var(--line); border-radius:13px; font-size:14px; font-weight:700 }
+  .week-switch [aria-pressed=true] { background:var(--blue); color:white }
+  .week-row:not(.chosen),.week-row b { display:none }
+  .week-row.chosen { grid-template-columns:1fr; padding:0; box-shadow:none; background:none }
+  .week-row button { font-size:19px; padding:16px }
+  .week-row button small { display:block; margin-bottom:4px; font-size:14px }
+  .week-row i { width:28px; height:28px }
+}
+@media print {
+  .app:has(.timetable) .topbar,.week-tools,.timetable p,.timetable header div,.update-app { display:none }
+  .timetable header { padding:0 0 10px; background:none }
+  .week-row { grid-template-columns:55px repeat(4,minmax(0,1fr)); gap:4px; font-size:13px }
+  .week-row button { border:1px solid #bbb; padding:7px; font-size:13px }
+  .timetable { break-inside:avoid }
+}
+.today-plan { margin-top:26px }
+.plan-title { display:flex; align-items:center; gap:10px; margin-bottom:10px }
+.plan-title strong { color:var(--teal); font-size:14px }
+.plan-title button { margin-left:auto; border:0; background:transparent; font-weight:700; color:var(--blue); padding:8px 0 }
+.today-plan .week-row { grid-template-columns:repeat(4,minmax(0,1fr)); padding:0 }
+.today-plan .week-row button { padding:16px; font-size:18px }
+.today-plan .week-row small { display:block; margin-bottom:4px; font-size:13px }
+.week-editor select { width:auto; margin:4px 10px 4px 0 }
+@media screen {
+  .timetable[data-mode=summer] header { background:linear-gradient(110deg,#fff1b6,#baf3dd) }
+  .timetable[data-mode=school] header { background:linear-gradient(110deg,#ede5ff,#ffe4d4) }
+  .timetable:not([data-mode=winter]) header::after { float:right; margin-top:-106px; font-size:76px; content:'🎒'; transform:rotate(10deg) }
+  .timetable[data-mode=summer] header::after { content:'🌻' }
+}
+@media screen and (max-width:820px) {
+  .today-plan .week-row { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .today-plan .week-row button { padding:12px; font-size:16px }
+  .today-plan .week-row small { font-size:12px }
+  .today-plan .week-row i { width:21px; height:21px }
+  .plan-title { gap:6px; font-size:14px; flex-wrap:wrap }
+  .plan-title h2 { font-size:17px }
+  .timetable:not([data-mode=winter]) header::after { font-size:48px; margin-top:-80px }
+}
