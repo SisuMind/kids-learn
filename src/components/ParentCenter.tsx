@@ -1,9 +1,10 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../state/AppContext';
 import { defaultCatalog } from '../data/defaultCatalog';
 import { parseVideoUrl } from '../lib/urlParser';
 import { mergeProfiles, parseBackup, previousState, serializeBackup } from '../lib/storage';
-import { sharedCatalog } from '../lib/engine';
+import { acceptOffer, LOCAL_PAL, offeredPal } from '../lib/pals';
+import { createProfile, sharedCatalog } from '../lib/engine';
 import type { Collection, Profile, VideoItem } from '../types';
 import { Icon } from './Icons';
 
@@ -48,6 +49,17 @@ export function ParentCenter() {
   const [newCollectionTitle, setNewCollectionTitle] = useState('');
   const mergeOnly = useRef(false);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  const [invite, setInvite] = useState<ReturnType<typeof offeredPal>>();
+  useEffect(() => {
+    if (!unlocked || tab !== 'profiles') return;
+    const refresh = (event?: StorageEvent) => {
+      if (!event?.key || event.key === LOCAL_PAL) setInvite(offeredPal());
+    };
+    refresh();
+    window.addEventListener('storage', refresh);
+    return () => window.removeEventListener('storage', refresh);
+  }, [unlocked, tab]);
 
   if (!unlocked) {
     return (
@@ -233,6 +245,18 @@ export function ParentCenter() {
         <>
           <section className="card">
             <h2>孩子档案</h2>
+            {invite && !state.profiles.some(p => p.id === invite.id) && (
+              <div className="card">
+                <b>Finnish Learn 的伙伴「{invite.name}」请求连接</b>
+                <p className="small">确认后将新建独立档案，转入伙伴、星星和奖励去重记录。原有孩子的档案保持不变。以后可在学习伙伴设置中撤销共享。</p>
+                <button type="button" className="btn primary" onClick={() => {
+                  const fresh = createProfile(invite.name, 'fox', date);
+                  const accepted = acceptOffer(fresh, invite.id, date);
+                  if (!accepted) { setInvite(offeredPal()); return; }
+                  replaceState({...state, profiles: [...state.profiles, accepted], activeProfileId: accepted.id});
+                }}>新建档案并允许共享</button>
+              </div>
+            )}
             <div className="profile-list">
               {state.profiles.map((p) => (
                 <button key={p.id} type="button" className={`profile-row ${p.id === state.activeProfileId ? 'active' : ''}`} onClick={() => setActiveProfile(p.id)}>

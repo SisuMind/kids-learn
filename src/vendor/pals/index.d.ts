@@ -1,3 +1,4 @@
+export * from './connection';
 export interface ShopItem {
     id: string;
     name: string;
@@ -132,12 +133,5 @@ export interface Summary {
     coat: Coat;
     level: number;
 }
-export declare function createConnection(): {
-    companions: () => Summary[];
-    current: () => Summary | undefined;
-    choose: (id: string) => void;
-    complete: (group: string, date: string) => boolean;
-    disconnect: () => void;
-};
 export declare function registerPal(): void;
 export * from './storage';

@@ -108,3 +108,38 @@ it('restores a saved goal and never charges twice after a backup round trip', ()
   expect(useHome(owned, 'garden', day).purchases).toHaveLength(1);
   expect(availableStars(owned)).toBe(0);
 });
+
+it('transfers an invited pal once and revokes persistent links without touching existing profiles', async () => {
+  storage();
+  const sdk = await import('../src/lib/pals');
+  const fi = sdk.createConnection();
+  expect(fi.adopt('pine','Mänty',day)).toBe(true);
+  const id = fi.current()!.id;
+  const state = createInitialState();
+  const before = structuredClone(state.profiles[0]);
+  const fresh = createProfile('Mänty','fox',day);
+  expect(sdk.acceptOffer(fresh,id,day)).toBeUndefined();
+  for (let i=0; i<8; i++) fi.complete('test-'+i,day);
+  expect(fi.balance(day)).toBe(12);
+  fi.offer(id,true);
+  const accepted = sdk.acceptOffer(fresh,id,day)!;
+  expect(accepted.pet.species).toBe('pine');
+  expect(availableStars(accepted)).toBe(12);
+  expect(sdk.offeredPal()?.id).toBe(id);
+  state.profiles.push(accepted);
+  publishPals(state);
+  expect(sdk.localAdoption()).toBeUndefined();
+  expect(sdk.acceptOffer(fresh,id,day)).toBeUndefined();
+  expect(state.profiles[0]).toEqual(before);
+  expect(parseBackup(serializeBackup(state))!.profiles[1]!.id).toBe(id);
+  const reload = sdk.createConnection();
+  expect(reload.current()?.id).toBe(id);
+  expect(reload.complete('another',day)).toBe(true);
+  expect(readEvents()[0]!.id).toBe(id);
+  accepted.sharePal=false;
+  publishPals(state);
+  expect(reload.current()).toBeUndefined();
+  accepted.sharePal=true;
+  publishPals(state);
+  expect(reload.current()).toBeUndefined();
+});
