@@ -29,3 +29,24 @@ export function sourceFor(video: VideoItem, policy: PlaybackPolicy, entries: Med
   }
   return !policy.strict && policy[video.provider] ? video.provider : null;
 }
+
+export type Interval = [number, number];
+
+export function mergePlayed(previous: Interval[], played: TimeRanges, duration: number) {
+  const intervals: Interval[] = [...previous];
+  for (let i = 0; i < played.length; i++) intervals.push([played.start(i), played.end(i)]);
+  const result: Interval[] = [];
+  for (const [from, to] of intervals.sort((a, b) => a[0] - b[0])) {
+    const end = Math.min(to, duration);
+    if (end <= from) continue;
+    const last = result.at(-1);
+    if (last && from <= last[1]) last[1] = Math.max(last[1], end);
+    else result.push([from, end]);
+  }
+  return result;
+}
+
+export function clockText(seconds: number) {
+  const value = Math.max(0, Math.floor(seconds));
+  return Math.floor(value / 60) + ':' + String(value % 60).padStart(2, '0');
+}

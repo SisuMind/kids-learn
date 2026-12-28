@@ -74,6 +74,12 @@ export interface DailyRecord {
   reviewReward?: boolean;
 }
 
+export interface PlaybackPoint {
+  source: string;
+  position: number;
+  ranges: [number, number][];
+}
+
 export interface VideoProgress {
   lastDate: string;
   bestScore: number;
@@ -109,6 +115,7 @@ export interface Profile extends PalProfile {
   weeklyPlan?: string[][];
   weekChecks?: Record<string, string>;
   videos: Record<string, VideoProgress>;
+  playbackPoints?: Record<string, PlaybackPoint>;
   wrongQueue: WrongItem[];
   hidePal?: boolean;
   // Parent restrictions are independent of the child's dock preferences.

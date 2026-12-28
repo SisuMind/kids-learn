@@ -1,3 +1,5 @@
+import { NativeVideo } from './NativeVideo';
+import { clockText } from '../lib/playback';
 import { readMedia } from '../lib/localMedia';
 import { localEntry, sourceFor } from '../lib/playback';
 import { bilibiliEmbedUrl } from '../lib/urlParser';
@@ -12,6 +14,8 @@ interface VideoPlayerProps {
   watched: boolean;
   hasQuiz: boolean;
   quizDone: boolean;
+  previousEpisode?: VideoItem;
+  onPrevious: () => void;
   nextEpisode?: VideoItem;
   onBack: () => void;
   onWatched: () => void;
@@ -22,7 +26,7 @@ interface VideoPlayerProps {
 interface YTPlayer {
   destroy: () => void;
   getDuration?: () => number;
-  pauseVideo?: () => void;
+  getCurrentTime?: () => number;
 }
 interface YTNamespace {
   Player: new (el: HTMLElement, options: Record<string, unknown>) => YTPlayer;
@@ -90,17 +94,23 @@ export function VideoPlayer(props: VideoPlayerProps) {
       <button className="btn outline" onClick={props.onBack}>返回课程</button>
     </section>
   );
-  return <Player {...props} video={local && file?.url
+  return <Player {...props} source={local?.revision ?? props.video.provider + ':' + props.video.videoId} video={local && file?.url
     ? { ...props.video, provider: 'mp4', videoId: file.url } : props.video} />;
 }
 
-function Player({ video, watched, hasQuiz, quizDone, nextEpisode, onBack, onWatched, onQuiz, onNext }: VideoPlayerProps) {
+function Player({ video, watched, hasQuiz, quizDone, previousEpisode, onPrevious, nextEpisode, onBack, onWatched, onQuiz, onNext, source }: VideoPlayerProps & { source: string }) {
+  const [replay, setReplay] = useState(0);
+  const native = video.provider === 'mp4';
   const [seconds, setSeconds] = useState(0);
   const [ended, setEnded] = useState(false);
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
-  const { profile, date, recordTime } = useApp();
-  const [duration, setDuration] = useState(video.durationSec);
+  const { profile, date, recordTime, recordPlayback } = useApp();
+  const checkpoint = useRef(recordPlayback);
+  checkpoint.current = recordPlayback;
+  const saved = useRef(profile.playbackPoints?.[video.id]).current;
+  const resume = !replay && saved?.source === source ? Math.floor(saved.position) : 0;
+  const [duration, setDuration] = useState(native ? undefined : video.durationSec);
   const [playing, setPlaying] = useState(false);
   const fallback = video.provider === 'bilibili';
   const [error, setError] = useState('');
@@ -109,7 +119,7 @@ function Player({ video, watched, hasQuiz, quizDone, nextEpisode, onBack, onWatc
   const left = limit - (profile.days[date]?.playerSeconds ?? 0);
   const expired = limit > 0 && left <= 0;
   const threshold = watchThreshold(fallback ? undefined : duration);
-  const counting = visible && !expired && !error && !ended && !watched && (playing || fallback) && seconds < threshold;
+  const counting = !native && visible && !expired && !error && !ended && !watched && (playing || fallback) && seconds < threshold;
 
   useEffect(() => {
     function change() { setVisible(!document.hidden); }
@@ -146,6 +156,15 @@ function Player({ video, watched, hasQuiz, quizDone, nextEpisode, onBack, onWatc
   useEffect(() => {
     if (expired || ended || error || video.provider !== 'youtube' || !iframeRef.current) return;
     let player: YTPlayer | undefined;
+    let finished = false;
+    let last = resume;
+    function persist() {
+      const position = finished ? 0 : player?.getCurrentTime?.();
+      if (position === undefined || !Number.isFinite(position) || position < 0 || last === position) return;
+      last = position;
+      checkpoint.current(profile.id, video.id, { source, position, ranges: [] });
+    }
+    const poll = window.setInterval(persist, 5000);
     let cancelled = false;
     function fail(code?: number) {
       if (cancelled) return;
@@ -169,23 +188,37 @@ function Player({ video, watched, hasQuiz, quizDone, nextEpisode, onBack, onWatc
               if (length) setDuration(length);
             }
             setPlaying(event.data === 1);
-            if (event.data === YT.PlayerState.ENDED) setEnded(true);
+            if (event.data === 2) persist();
+            if (event.data === YT.PlayerState.ENDED) {
+              finished = true;
+              persist();
+              setEnded(true);
+            }
           },
         },
       });
     }).catch(() => fail());
     return () => {
       window.clearTimeout(grace);
+      window.clearInterval(poll);
       cancelled = true;
+      persist();
       player?.destroy();
     };
-  }, [video.id, video.videoId, video.provider, expired, error, ended]);
+  }, [video.id, video.videoId, video.provider, expired, error, ended, replay, resume, source, profile.id]);
 
   const isYouTube = video.provider === 'youtube';
   const embedSrc = isYouTube
-    ? `https://www.youtube-nocookie.com/embed/${encodeURIComponent(video.videoId)}?rel=0&playsinline=1&cc_load_policy=1&iv_load_policy=3&enablejsapi=1&origin=${encodeURIComponent(window.location.origin)}`
+    ? `https://www.youtube-nocookie.com/embed/${encodeURIComponent(video.videoId)}?rel=0&start=${resume}&playsinline=1&cc_load_policy=1&iv_load_policy=3&enablejsapi=1&origin=${encodeURIComponent(window.location.origin)}`
     : bilibiliEmbedUrl(video.videoId, video.bilibiliPage);
-  const canConfirm = watched || ended || seconds >= threshold;
+  const canConfirm = watched || (native ? !!duration && seconds >= duration * 0.8 : ended || seconds >= threshold);
+  function restart() {
+    setReplay(n => n + 1);
+    setPlaying(false);
+    setError('');
+    setEnded(false);
+    setSeconds(0);
+  }
 
   return (
     <section className="focus-view" aria-label="视频播放" onContextMenu={(e) => e.preventDefault()}>
@@ -202,11 +235,13 @@ function Player({ video, watched, hasQuiz, quizDone, nextEpisode, onBack, onWatc
           {expired ? <div className="player-takeover"><b>今天的观看时间用完啦</b><span>休息一下，明天再来吧！</span></div> : error ? (
             <div className="player-takeover" role="alert"><b>{error}</b><span>请家长检查片源，或返回课程。</span></div>
           ) : ended ? null : video.provider === 'mp4' ? (
-            <video controls playsInline onLoadedMetadata={e => setDuration(e.currentTarget.duration)}
-              onError={() => setError('文件不存在或格式不支持。')} onPlaying={() => setPlaying(true)} onPause={() => setPlaying(false)} onWaiting={() => setPlaying(false)} onEnded={() => setEnded(true)} src={video.videoId} title={video.title} />
+            <NativeVideo key={replay} video={video} source={source} restart={replay > 0}
+              onProgress={(length, covered) => { setDuration(length); setSeconds(covered); }}
+              onPlaying={setPlaying} onEnd={() => { setPlaying(false); setEnded(true); }}
+              onError={() => setError('文件不存在或格式不支持。')} />
           ) : (
             <iframe
-              key={video.id}
+              key={video.id + replay}
               ref={iframeRef}
               src={embedSrc}
               title={video.title}
@@ -219,17 +254,23 @@ function Player({ video, watched, hasQuiz, quizDone, nextEpisode, onBack, onWatc
           {ended && !expired && (
             <div className="player-takeover">
               <Icon name="checkCircle" size={34} />
-              <b>这一集看完啦！</b>
-              <span className="muted">记录进度，或去做小测</span>
+              <b>{canConfirm ? '这一集看完啦！' : '已到片尾，还有一部分没看哦'}</b>
+              <span className="muted">可以重播或返回课程</span>
             </div>
           )}
         </div>
 
+        <div className="video-tools">
+          {previousEpisode && <button className="btn outline" onClick={onPrevious}>上一集</button>}
+          {!expired && <button className="btn outline" onClick={restart}>{error ? '重试' : '从头播放'}</button>}
+          {native && !!duration && !error && <span>已看 {clockText(seconds)} / {clockText(duration)} · {Math.floor(seconds * 100 / duration)}%</span>}
+          <button className="btn ghost" onClick={onBack}>返回课程</button>
+        </div>
         <div className="complete-card">
           {limit > 0 && <span className="pill">今日播放器剩余约 {Math.max(0, Math.ceil(left / 60))} 分钟</span>}
           {fallback && !expired && !watched && <p className="muted small">无法读取播放进度，请看完后自己确认。</p>}
-          {!watched && hasQuiz && <button className="btn outline" onClick={onQuiz}>直接做小测</button>}
-          {error ? <button className="btn outline" onClick={onBack}>返回课程</button> : watched ? (
+          {(!watched || error) && hasQuiz && <button className="btn outline" onClick={onQuiz}>直接做小测</button>}
+          {error ? null : watched ? (
             <>
               <div className="complete-head"><Icon name="checkCircle" size={24} /> 今天已经看过啦</div>
               {hasQuiz && !quizDone && (
@@ -243,23 +284,18 @@ function Player({ video, watched, hasQuiz, quizDone, nextEpisode, onBack, onWatc
                   <Icon name="play" /> 下一集：{nextEpisode.title}
                 </button>
               )}
-              <button type="button" className="btn ghost" onClick={onBack}>返回课程</button>
             </>
-          ) : expired && !canConfirm ? (
-            <button className="btn outline" onClick={onBack}>返回</button>
-          ) : (
+          ) : expired && !canConfirm ? null : (
             <>
               <p className="complete-head">看完后，点一下「我看完了」记录进度</p>
-              <button type="button" className="btn primary big" disabled={!canConfirm} onClick={onWatched}>
-                <Icon name="check" /> {canConfirm ? '我看完了' : !playing && !fallback ? '请先播放视频' : `再看一会儿（${threshold - seconds} 秒）`}
+              <button type="button" className="btn primary big" disabled={!canConfirm} onClick={() => { onWatched(); setEnded(true); }}>
+                <Icon name="check" /> {canConfirm ? '我看完了' : native ? '看满 80% 后可确认' : !playing && !fallback ? '请先播放视频' : `再看一会儿（${threshold - seconds} 秒）`}
               </button>
             </>
           )}
         </div>
 
-        <p className="muted small">
-          遇到登录提示，请返回课程并告诉家长。
-        </p>
+        {!native && <p className="muted small">遇到登录提示，请返回课程并告诉家长。</p>}
       </div>
     </section>
   );

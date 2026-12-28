@@ -2,7 +2,7 @@ import { sourceFor } from './lib/playback';
 import { Panel } from './components/Panel';
 import { useEffect, useRef, useState } from 'react';
 import { AppProvider, useApp } from './state/AppContext';
-import { availableStars, completeWatch, isUnlocked, nextEpisode, settleQuiz, streakInfo } from './lib/engine';
+import { availableStars, completeWatch, courseOf, isUnlocked, nextEpisode, settleQuiz, streakInfo } from './lib/engine';
 import type { QuizResult, VideoItem } from './types';
 import { Icon } from './components/Icons';
 import { KidHome } from './components/KidHome';
@@ -56,6 +56,9 @@ function Shell() {
   }, [profileMenu]);
 
   const focusVideo = focus ? catalog.videos.find((v) => v.id === focus.videoId) : undefined;
+  const order = focusVideo && courseOf(catalog, focusVideo)?.videoIds;
+  const previousId = order && focusVideo ? order[order.indexOf(focusVideo.id) - 1] : undefined;
+  const previous = catalog.videos.find(v => v.id === previousId);
   const day = profile.days[date];
   const stars = availableStars(profile);
 
@@ -169,6 +172,8 @@ function Shell() {
             watched={Boolean(day?.watchedVideoIds.includes(focusVideo.id))}
             hasQuiz={focusVideo.quiz.length > 0}
             quizDone={Boolean(day?.quizVideoIds.includes(focusVideo.id))}
+            previousEpisode={previous}
+            onPrevious={() => previous && openVideo(previous)}
             nextEpisode={nextEpisode(catalog, focusVideo)}
             onBack={() => setFocus(null)}
             onWatched={() => handleWatch(focusVideo)}

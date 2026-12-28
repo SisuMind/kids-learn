@@ -58,6 +58,9 @@ function validProfile(p: Profile) {
   return typeof p.id === 'string' && !!p.id && typeof p.name === 'string' &&
     ['fox','bear','owl','cat','rabbit'].includes(p.avatar) && validPet(p.pet,p.purchases) &&
     validSchedules(p.schedules) &&
+    (p.playbackPoints === undefined || (record(p.playbackPoints) && Object.values(p.playbackPoints).every(point =>
+      typeof point.source === 'string' && amount(point.position) && Array.isArray(point.ranges) &&
+      point.ranges.every(pair => Array.isArray(pair) && pair.length === 2 && pair.every(amount) && pair[1] >= pair[0])))) &&
     (p.home === undefined || homeIds.includes(p.home)) &&
     (p.goal === undefined || homeIds.includes(p.goal)) &&
     (p.resting === undefined || (record(p.resting) && Object.entries(p.resting).every(([key,pet]) =>

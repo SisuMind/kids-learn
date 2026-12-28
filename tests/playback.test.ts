@@ -1,3 +1,4 @@
+import { mergePlayed } from '../src/lib/playback';
 import { mediaKey, matchFiles, withMedia } from '../src/lib/localMedia';
 import { expect, it } from 'vitest';
 import { defaultCatalog } from '../src/data/defaultCatalog';
@@ -34,4 +35,22 @@ it('matches files in natural order and keeps replacements independent of catalog
   const merged = withMedia(defaultCatalog, [file, replacement]);
   expect(merged.videos).toHaveLength(defaultCatalog.videos.length + 1);
   expect(merged.videos.at(-1)?.visibility).toBe('private');
+});
+
+it('counts watched ranges only once and excludes seek gaps', () => {
+  const played = { length: 2, start: (i: number) => i ? 90 : 5, end: (i: number) => i ? 101 : 20 };
+  const previous: [number, number][] = [[0, 12]];
+  const merged = mergePlayed(previous, played, 100);
+  expect(merged).toEqual([[0,20],[90,100]]);
+  expect(mergePlayed(merged, played, 100)).toEqual(merged);
+  expect(previous).toEqual([[0,12]]);
+});
+
+it('keeps resume markers per child and rejects invalid playback ranges', () => {
+  const state = createInitialState();
+  const child = state.profiles[0]!;
+  child.playbackPoints = { lesson: { source: 'file-1', position: 9.8, ranges: [[1, 9.8]] } };
+  expect(parseBackup(serializeBackup(state))?.profiles[0]?.playbackPoints).toEqual(child.playbackPoints);
+  child.playbackPoints.lesson!.ranges = [[10, 1]];
+  expect(parseBackup(serializeBackup(state))).toBeNull();
 });

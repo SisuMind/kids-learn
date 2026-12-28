@@ -268,3 +268,7 @@ body:has(.panel[open]) { overflow:hidden }
 .media-files { padding:12px }
 .media-files label { display:flex; align-items:center; gap:10px; padding:8px }
 .media-admin .btn { cursor:pointer }
+
+.video-tools { display:flex; align-items:center; gap:10px; flex-wrap:wrap; color:var(--muted); font-weight:600 }
+.video-tools .ghost { margin-left:auto }
+.resume-note { position:absolute; top:12px; left:12px; background:#101934c9; color:white; padding:4px 10px; border-radius:12px; pointer-events:none }

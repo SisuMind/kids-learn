@@ -298,7 +298,7 @@ export function ParentCenter() {
             <Icon name="plus" /> 加入目录
           </button>
           <p className="muted small">
-            提示：UP 主可关闭嵌入权限，年龄限制或地区限制也会影响播放；导入后请点开确认，不能嵌入的视频会显示「在源站打开」降级入口。
+            提示：UP 主可关闭嵌入权限，年龄限制或地区限制也会影响播放；导入后请点开确认，无法嵌入时，请在本机视频库匹配已有文件。
           </p>
         </section>
       )}

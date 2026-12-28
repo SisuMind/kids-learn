@@ -12,7 +12,7 @@ import {
 import { removeProfile, loadState, saveState, PREVIOUS_KEY } from '../lib/storage';
 import { clearMedia, listMedia, withMedia, type MediaEntry } from '../lib/localMedia';
 import { defaultPlayback } from '../lib/playback';
-import type { PlaybackPolicy, AppState, Catalog, Profile } from '../types';
+import type { PlaybackPoint, PlaybackPolicy, AppState, Catalog, Profile } from '../types';
 
 interface AppContextValue {
   state: AppState;
@@ -24,6 +24,7 @@ interface AppContextValue {
   profile: Profile;
   catalog: Catalog;
   date: string;
+  recordPlayback: (owner: string, id: string, point: PlaybackPoint) => void;
   recordTime: (id: string, date: string, seconds: number) => void;
   updateProfile: (fn: (p: Profile) => Profile) => void;
   updateCatalog: (next: Catalog) => void;
@@ -174,6 +175,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       catalog,
       date,
       updateProfile,
+      recordPlayback: (owner, id, point) => setState(prev => ({
+        ...prev, profiles: prev.profiles.map(p => p.id === owner
+          ? { ...p, playbackPoints: { ...p.playbackPoints, [id]: point } } : p),
+      })),
       recordTime: (id, day, seconds) => setState(prev => ({
         ...prev,
         profiles: prev.profiles.map(p => p.id === id ? addPlayerTime(p, day, seconds) : p),
