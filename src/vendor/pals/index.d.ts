@@ -1,3 +1,5 @@
+import type { Accessory } from './outfit';
+export * from './outfit';
 export * from './connection';
 export interface ShopItem {
     id: string;
@@ -14,6 +16,7 @@ export type Coat = 'classic' | 'aurora' | 'berry';
 export interface PetState {
     species?: Species;
     coat?: Coat;
+    outfit?: Accessory[];
     name: string;
     water: number;
     food: number;
@@ -153,6 +156,8 @@ export interface Summary {
     species: Species;
     coat: Coat;
     level: number;
+    outfit?: Accessory[];
 }
 export * from './actor';
 export * from './storage';
+export * from './wardrobe';

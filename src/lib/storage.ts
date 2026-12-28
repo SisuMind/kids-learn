@@ -1,7 +1,7 @@
 import type { AppState, Profile, Catalog } from '../types';
 import { createInitialState, STORAGE_KEY } from './engine';
 import { parseVideoUrl } from './urlParser';
-import { species, coatIds, homeIds } from './pals';
+import { validOutfit, validWardrobe, ownsAccessory, species, coatIds, homeIds } from './pals';
 import type { PetState } from '../types';
 import { defaultCatalog } from '../data/defaultCatalog';
 
@@ -13,7 +13,7 @@ const amount = (v: number) => Number.isFinite(v) && v >= 0;
 function validCatalog(c: Catalog) {
   return Array.isArray(c.categories) && Array.isArray(c.shop) && Array.isArray(c.collections) &&
     Array.isArray(c.videos) && c.categories.every(x => x.id && typeof x.name === 'string') &&
-    c.shop.every(x => x.id && Number.isSafeInteger(x.price) && x.price > 0 &&
+    c.shop.every(x => typeof x.id === 'string' && !!x.id && !x.id.startsWith('wear-') && Number.isSafeInteger(x.price) && x.price > 0 &&
       [x.water,x.food,x.mood].every(amount) && typeof x.name === 'string') &&
     c.collections.every(x => x.id && typeof x.title === 'string' && strings(x.videoIds)) &&
     c.videos.every(v => typeof v.id === 'string' && typeof v.videoId === 'string' &&
@@ -39,29 +39,30 @@ function normalizeProfile(p: Profile): Profile {
   };
 }
 
-function validPet(pet: PetState) {
+function validPet(pet: PetState, rows: Profile['purchases']) {
   return (pet.bond === undefined || (amount(pet.bond) && pet.bond <= 100)) &&
     (pet.lastPlayDate === undefined || (typeof pet.lastPlayDate === 'string' && /^\d{4}-\d\d-\d\d$/.test(pet.lastPlayDate))) &&
     typeof pet?.name === 'string' && typeof pet.lastDecayDate === 'string' &&
     (pet.species === undefined || species.includes(pet.species)) &&
+    (pet.outfit === undefined || (validOutfit(pet.species,pet.outfit) && pet.outfit.every(id=>ownsAccessory(rows,id)))) &&
     (pet.coat === undefined || coatIds.includes(pet.coat)) &&
     [pet.food,pet.water,pet.mood,pet.careCount].every(amount);
 }
 
 function validProfile(p: Profile) {
   return typeof p.id === 'string' && !!p.id && typeof p.name === 'string' &&
-    ['fox','bear','owl','cat','rabbit'].includes(p.avatar) && validPet(p.pet) &&
+    ['fox','bear','owl','cat','rabbit'].includes(p.avatar) && validPet(p.pet,p.purchases) &&
     (p.home === undefined || homeIds.includes(p.home)) &&
     (p.goal === undefined || homeIds.includes(p.goal)) &&
     (p.resting === undefined || (record(p.resting) && Object.entries(p.resting).every(([key,pet]) =>
-      key !== (p.pet.species ?? 'fox') && pet?.species === key && validPet(pet)))) &&
+      key !== (p.pet.species ?? 'fox') && pet?.species === key && validPet(pet,p.purchases)))) &&
     (p.sharePal === undefined || typeof p.sharePal === 'boolean') &&
     (p.finnishGroups === undefined || strings(p.finnishGroups)) &&
     Object.values(p.settings).every(amount) && strings(p.studyDays) && record(p.badges) &&
     record(p.days) && Object.values(p.days).every(d => (d.reviewReward === undefined || typeof d.reviewReward === 'boolean') && amount(d.starsEarned) &&
       strings(d.watchedVideoIds) && strings(d.quizVideoIds) && amount(d.playerSeconds ?? 0)) &&
     record(p.videos) && Object.values(p.videos).every(v => amount(v.times) && Number.isFinite(v.bestScore)) &&
-    Array.isArray(p.purchases) && p.purchases.every(x => amount(x.price)) &&
+    Array.isArray(p.purchases) && validWardrobe(p.purchases) && p.purchases.every(x => amount(x.price)) &&
     Array.isArray(p.wrongQueue) && p.wrongQueue.every(x => typeof x.dueDate === 'string' && typeof x.videoId === 'string');
 }
 

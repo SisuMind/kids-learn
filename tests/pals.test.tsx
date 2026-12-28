@@ -176,3 +176,17 @@ it('puts live growth and care ahead of the picker for a fully grown pal',()=>{
   expect(html.indexOf('id="pal-care"')).toBeLessThan(html.indexOf('id="pal-picker"'))
   expect(html).not.toContain('再照顾')
 })
+
+it('restores equipped accessories and rejects unpaid or duplicate unlocks',async()=>{
+  const sdk=await import('../src/lib/pals')
+  const state=createInitialState()
+  const p=profile()
+  state.profiles=[sdk.dress(p,['cap','tie'],day,7)]
+  const raw=serializeBackup(state)
+  expect(parseBackup(raw)!.profiles[0]!.pet.outfit).toEqual(['cap','tie'])
+  const child=state.profiles[0]!
+  child.purchases.push(child.purchases[0]!)
+  expect(parseBackup(serializeBackup(state))).toBeNull()
+  child.purchases=[]
+  expect(parseBackup(serializeBackup(state))).toBeNull()
+})

@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useApp } from '../state/AppContext';
 import { availableStars, feedPet, wearCoat } from '../lib/engine';
-import { palSummary, milestones, spendTime, wallet, carePreview, homes, homeIds, ownsHome, useHome, coatIds, coats, garden, isPlant, ownsCoat, pals, selectPal, species, stageFile, stageLabel } from '../lib/pals';
+import { mountWardrobe, dress, palSummary, milestones, spendTime, wallet, carePreview, homes, homeIds, ownsHome, useHome, coatIds, coats, garden, isPlant, ownsCoat, pals, selectPal, species, stageFile, stageLabel } from '../lib/pals';
 import type { Coat, ShopItem } from '../types';
 import { Icon } from './Icons';
 import { palImage, PetArt } from './PetArt';
@@ -30,6 +30,16 @@ export function PetView() {
     target?.scrollIntoView({block:'start'});
   }
   const [peek,setPeek] = useState<number | null>(null);
+  const wardrobe = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open || !wardrobe.current) return;
+    mountWardrobe(wardrobe.current,profile,import.meta.env.BASE_URL+'pals/','zh',(ids,quote) => {
+      updateProfile(p => p.id === profile.id && p.pet.species === pet.species ? dress(p,ids,date,quote) : p);
+      setPreview(null); setPeek(null);
+      setMessage('搭配已更新，已拥有的配饰可以免费换穿。');
+    });
+  }, [profile, open, date, pet.species, updateProfile]);
   const shown = peek ?? level;
   const stageName = (i:number) => stageLabel({...pet,careCount:milestones[i]!});
   function care(item: ShopItem) {
@@ -81,6 +91,14 @@ export function PetView() {
             <button className="btn ghost" onClick={()=>jump('pal-picker')}>换伙伴</button>
           </div>
           <p className="muted small">用星星照顾伙伴才能长大。免费陪伴会增加心情和亲密度。</p>
+          <details className="pal-tools" onToggle={e => {
+            setOpen(e.currentTarget.open);
+            if (e.currentTarget.open) { setPreview(null); setPeek(null); }
+          }}>
+            <summary>配饰衣柜 · 免费试穿</summary>
+            <small>同一档案解锁一次，所有同类伙伴都能穿。换下配饰不退星。</small>
+            <div ref={wardrobe}/>
+          </details>
           <div className="pal-trail" role="group" aria-label="成长造型预览">
             {milestones.map((count,i) => <button type="button" key={count}
               aria-pressed={shown===i} aria-current={level===i ? 'step' : undefined}

@@ -1,8 +1,9 @@
+import { type Accessory } from './outfit';
 import { type PetState, type PurchaseRecord, type Species, type Summary, type PalProfile } from './index';
 export declare const LOCAL_PAL = "sisumind:fi:pet:v1";
 export declare const REMEMBER = "sisumind:fi:connection:v1";
 interface Care {
-    pet: Pick<PetState, 'food' | 'water' | 'mood' | 'careCount' | 'bond' | 'lastPlayDate' | 'lastDecayDate'>;
+    pet: Pick<PetState, 'outfit' | 'food' | 'water' | 'mood' | 'careCount' | 'bond' | 'lastPlayDate' | 'lastDecayDate'>;
     purchases: PurchaseRecord[];
 }
 interface Adoption {
@@ -38,7 +39,10 @@ export declare function createConnection(): {
         home?: import("./index").HomeId;
         goal?: import("./index").HomeId;
     } | undefined;
-    care: (id: string, action: string, today: string) => boolean;
+    care: (id: string, action: string | {
+        ids: Accessory[];
+        quote: number;
+    }, today: string) => boolean;
     complete: (group: string, date: string) => boolean;
     disconnect: () => void;
     adopt: (kind: Species, name: string, date: string) => boolean;
