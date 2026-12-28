@@ -38,7 +38,7 @@ export function KidHome({ onOpenWeek, onOpenVideo, onOpenQuiz, onGoPet, onGoGrow
       <section className="meadow">
         <div className="welcome">
           <button className="streak" onClick={onGoGrowth}><span aria-hidden="true">🔥</span>
-            {streak.current ? `连续学习 ${streak.current} 天` : '今天也来学习吧'}</button>
+            {streak.current ? `连续学习 ${streak.current} 天` : '今天也来学习吧'} · 我的成长 ›</button>
           <h1>{finished ? '视频任务完成啦！' : `你好，${profile.name}！`}</h1>
           <p>{finished ? `去极光森林看看${pet.name}吧！` : '做小测攒星星，也可以先看视频！'}</p>
           <div className="journey">
@@ -93,16 +93,6 @@ export function KidHome({ onOpenWeek, onOpenVideo, onOpenQuiz, onGoPet, onGoGrow
             </div>
           </article>;
         })}
-      </div>
-      <div className="shortcuts">
-        <button onClick={onGoPet}>
-          <PetArt pet={pet}/>
-          <span><b>照顾{pet.name}</b><small>已照顾 {pet.careCount} 次</small></span><i>›</i>
-        </button>
-        <button onClick={onGoGrowth}>
-          <span className="trophy" aria-hidden="true">🏆</span>
-          <span><b>我的成长</b><small>学习 {profile.studyDays.length} 天 · {Object.keys(profile.badges).length} 枚勋章</small></span><i>›</i>
-        </button>
       </div>
     </div>
   );

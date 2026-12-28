@@ -156,3 +156,9 @@ export function mergeProfiles(current: AppState, incoming: AppState): AppState {
   if (!added.length) return current;
   return { ...current, profiles: [...current.profiles, ...added] };
 }
+
+export function removeProfile(state: AppState, id: string): AppState {
+  const profiles = state.profiles.filter(p => p.id !== id);
+  if (!profiles.length || profiles.length === state.profiles.length) return state;
+  return { ...state, profiles, activeProfileId: state.activeProfileId === id ? profiles[0]!.id : state.activeProfileId };
+}

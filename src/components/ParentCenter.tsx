@@ -1,3 +1,4 @@
+import { Panel } from './Panel';
 import { WeekEditor } from './Timetable';
 import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../state/AppContext';
@@ -5,7 +6,7 @@ import { defaultCatalog } from '../data/defaultCatalog';
 import { parseVideoUrl } from '../lib/urlParser';
 import { mergeProfiles, parseBackup, previousState, serializeBackup } from '../lib/storage';
 import { acceptOffer, LOCAL_PAL, offeredPal } from '../lib/pals';
-import { createProfile, sharedCatalog } from '../lib/engine';
+import { createInitialState, createProfile, sharedCatalog } from '../lib/engine';
 import type { Collection, Profile, VideoItem } from '../types';
 import { Icon } from './Icons';
 
@@ -28,6 +29,52 @@ interface ParsedLine {
   videoId?: string;
   bilibiliPage?: number;
   playlistId?: string;
+}
+
+const avatars = { fox: '🦊', bear: '🐻', owl: '🦉', cat: '🐱', rabbit: '🐰' };
+
+function ProfileActions({ child }: { child: Profile }) {
+  const { state, manageProfile, date } = useApp();
+  const [action, setAction] = useState<'edit' | 'delete'>();
+  const [name, setName] = useState(child.name);
+  const [avatar, setAvatar] = useState(child.avatar);
+  const close = () => setAction(undefined);
+  const saveCopy = () => download(`kids-learn-backup-child-${date}.json`, serializeBackup({
+    ...createInitialState(), profiles: [child], activeProfileId: child.id,
+  }));
+  return <>
+    <button className="btn outline" aria-label={'管理' + child.name} onClick={() => {
+      setName(child.name);
+      setAvatar(child.avatar);
+      setAction('edit');
+    }}>管理</button>
+    {action === 'edit' && <Panel title={'管理档案 · ' + child.name} close={close}>
+      <label className="field">名字<input value={name} maxLength={20} onChange={e => setName(e.target.value)} /></label>
+      <label className="field">头像<select value={avatar} onChange={e => setAvatar(e.target.value as Profile['avatar'])}>
+        {Object.entries(avatars).map(([id, icon]) => <option key={id} value={id}>{icon}</option>)}
+      </select></label>
+      <button className="btn primary" disabled={!name.trim()} onClick={() => {
+        manageProfile(child.id, { name: name.trim(), avatar });
+        close();
+      }}>保存修改</button>
+      <hr />
+      <p className="small muted">单人备份不含家庭课程和原 PIN，请用「仅添加新孩子档案」导入。</p>
+      <div className="row gap wrap">
+        <button className="btn outline" onClick={saveCopy}>导出档案</button>
+        <button className="btn danger" disabled={state.profiles.length < 2} onClick={() => setAction('delete')}>删除档案</button>
+      </div>
+      {state.profiles.length < 2 && <p>至少保留一个孩子档案。</p>}
+    </Panel>}
+    {action === 'delete' && <Panel title={'确认删除「' + child.name + '」？'} close={close}>
+      <p>将移除该孩子的课程进度、课表、打卡、星星、勋章和伙伴，并解除伙伴共享。其他孩子和家庭课程不受影响。</p>
+      <p className="muted small">已有备份和上一份进度可能仍包含此档案。</p>
+      <div className="row gap wrap">
+        <button className="btn outline" onClick={close}>取消</button>
+        <button className="btn outline" onClick={saveCopy}>先导出档案</button>
+        <button className="btn danger" onClick={() => { manageProfile(child.id, null); close(); }}>确认删除</button>
+      </div>
+    </Panel>}
+  </>;
 }
 
 export function ParentCenter() {
@@ -70,7 +117,7 @@ export function ParentCenter() {
         <p className="muted">导入视频、设置每日任务和查看全部成长记录需要输入家长 PIN。</p>
         <form onSubmit={(e) => {
           e.preventDefault();
-          if (verifyPin(pinInput)) { setUnlocked(true); setPinError(''); }
+          if (verifyPin(pinInput)) { setUnlocked(true); setPinInput(''); setPinError(''); }
           else setPinError('PIN 不对，请再试一次');
         }}>
           <label className="field">
@@ -260,12 +307,15 @@ export function ParentCenter() {
             )}
             <div className="profile-list">
               {state.profiles.map((p) => (
-                <button key={p.id} type="button" className={`profile-row ${p.id === state.activeProfileId ? 'active' : ''}`} onClick={() => setActiveProfile(p.id)}>
-                  <span className="avatar-dot">{p.avatar.slice(0, 1).toUpperCase()}</span>
+                <div key={p.id} className="child-line">
+                <button type="button" className={`profile-row ${p.id === state.activeProfileId ? 'active' : ''}`} onClick={() => setActiveProfile(p.id)}>
+                  <span className="avatar-dot">{avatars[p.avatar]}</span>
                   <b>{p.name}</b>
                   <span className="muted small">学习 {p.studyDays.length} 天 · 伙伴「{p.pet.name}」</span>
                   <span className="pill">{p.id === state.activeProfileId ? '当前' : '切换'}</span>
                 </button>
+                <ProfileActions child={p} />
+                </div>
               ))}
             </div>
             <div className="row gap wrap">
@@ -286,7 +336,7 @@ export function ParentCenter() {
             <label className="check-inline"><input type="checkbox" checked={!profile.mutePal}
               onChange={e => { const mutePal = !e.target.checked; updateProfile(p => ({...p,mutePal})); }} />
               允许伙伴互动音效</label>
-            <p className="small muted">只对当前孩子生效。看视频和做题时伙伴会自动收起。关闭悬浮后，仍能在「伙伴」页照顾它。</p>
+            <p className="small muted">只对当前孩子生效。看视频和做题时伙伴会自动收起。关闭悬浮后，仍能从头像菜单的「我的伙伴」照顾它。</p>
             <label className="check-inline"><input type="checkbox" checked={Boolean(profile.sharePal)}
               onChange={e => { const sharePal = e.target.checked; updateProfile(p => ({ ...p, sharePal })); }} />
               允许本机 Finnish Learn 连接这个孩子的伙伴</label>

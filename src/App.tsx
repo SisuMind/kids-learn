@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { Panel } from './components/Panel';
+import { useEffect, useRef, useState } from 'react';
 import { AppProvider, useApp } from './state/AppContext';
 import { availableStars, completeWatch, isUnlocked, nextEpisode, settleQuiz } from './lib/engine';
 import type { QuizResult, VideoItem } from './types';
@@ -14,7 +15,7 @@ import { ParentCenter } from './components/ParentCenter';
 
 import { Timetable } from './components/Timetable';
 
-type Tab = 'week' | 'home' | 'library' | 'pet' | 'growth' | 'parent';
+type Tab = 'week' | 'home' | 'library' | 'pet' | 'parent';
 type Focus = { kind: 'video' | 'quiz'; videoId: string } | null;
 
 const avatars = { fox: '🦊', bear: '🐻', owl: '🦉', cat: '🐱', rabbit: '🐰' };
@@ -23,9 +24,6 @@ const tabs: Array<{ id: Tab; label: string; icon: string }> = [
   { id: 'home', label: '今日', icon: 'home' },
   { id: 'week', label: '课表', icon: 'calendar' },
   { id: 'library', label: '视频库', icon: 'library' },
-  { id: 'pet', label: '伙伴', icon: 'paw' },
-  { id: 'growth', label: '成长', icon: 'growth' },
-  { id: 'parent', label: '家长', icon: 'parent' },
 ];
 
 function Shell() {
@@ -34,6 +32,24 @@ function Shell() {
   const [focus, setFocus] = useState<Focus>(null);
   const [toast, setToast] = useState('');
   const [profileMenu, setProfileMenu] = useState(false);
+
+  const [growth, setGrowth] = useState(false);
+  const menu = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!profileMenu) return;
+    function outside(e: PointerEvent) {
+      if (!menu.current?.contains(e.target as Node)) setProfileMenu(false);
+    }
+    function escape(e: KeyboardEvent) {
+      if (e.key === 'Escape') setProfileMenu(false);
+    }
+    document.addEventListener('pointerdown', outside);
+    document.addEventListener('keydown', escape);
+    return () => {
+      document.removeEventListener('pointerdown', outside);
+      document.removeEventListener('keydown', escape);
+    };
+  }, [profileMenu]);
 
   const focusVideo = focus ? catalog.videos.find((v) => v.id === focus.videoId) : undefined;
   const day = profile.days[date];
@@ -98,7 +114,7 @@ function Shell() {
 
         <div className="topbar-right">
           <span className="star-badge" aria-label={`可用星星 ${stars}`}><Icon name="star" /> {stars}</span>
-          <div className="profile-switch">
+          <div className="profile-switch" ref={menu}>
             <button type="button" className="profile-chip" onClick={() => setProfileMenu((v) => !v)} aria-expanded={profileMenu}>
               <span className="avatar-dot small">{avatars[profile.avatar]}</span>{profile.name}
             </button>
@@ -117,6 +133,13 @@ function Shell() {
                     <span className="avatar-dot small">{avatars[p.avatar]}</span> {p.name}
                   </button>
                 ))}
+                <hr />
+                <button role="menuitem" onClick={() => navigate('pet')}><Icon name="paw" /> 我的伙伴</button>
+                {!focus && tab !== 'parent' && <button role="menuitem" onClick={() => {
+                  setProfileMenu(false);
+                  setGrowth(true);
+                }}><Icon name="growth" /> 我的成长</button>}
+                {tab !== 'parent' && <button role="menuitem" onClick={() => navigate('parent')}><Icon name="lock" /> 家长中心</button>}
               </div>
             )}
           </div>
@@ -149,21 +172,20 @@ function Shell() {
             onFinish={(answers) => handleQuizFinish(focusVideo, answers)}
           />
         ) : tab === 'home' ? (
-          <KidHome onOpenWeek={() => navigate('week')} onOpenVideo={openVideo} onOpenQuiz={openQuiz} onGoPet={() => navigate('pet')} onGoGrowth={() => navigate('growth')} />
+          <KidHome onOpenWeek={() => navigate('week')} onOpenVideo={openVideo} onOpenQuiz={openQuiz} onGoPet={() => navigate('pet')} onGoGrowth={() => setGrowth(true)} />
         ) : tab === 'week' ? (
           <Timetable key={profile.id + date} />
         ) : tab === 'library' ? (
           <VideoLibrary onOpenVideo={openVideo} onOpenQuiz={openQuiz} />
         ) : tab === 'pet' ? (
           <PetView />
-        ) : tab === 'growth' ? (
-          <GrowthView />
         ) : (
           <ParentCenter />
         )}
       </main>
 
-      {!focus && !profileMenu && !profile.hidePal && !profile.blockPalDock && (tab === 'library' || tab === 'growth' || tab === 'home') &&
+      {growth && <Panel title="我的成长" wide close={() => setGrowth(false)}><GrowthView /></Panel>}
+      {!growth && !focus && !profileMenu && !profile.hidePal && !profile.blockPalDock && (tab === 'library' || tab === 'week' || tab === 'home') &&
         <Companion view={tab} onHome={() => navigate('pet')} />}
       {toast && <div className="toast" role="status"><Icon name="star" /> {toast}</div>}
     </div>

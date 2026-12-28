@@ -1,3 +1,4 @@
+import { removeProfile } from '../src/lib/storage';
 import { today } from '../src/lib/date';
 import { Timetable, WeekEditor } from '../src/components/Timetable';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -179,4 +180,25 @@ it.each(['summer', 'school'] as const)('shares %s tasks between home and week, k
   const week = renderToStaticMarkup(<AppProvider><Timetable /></AppProvider>);
   expect(week).toContain('本周完成 1 / 28');
   expect(week).toContain(mode === 'summer' ? '傍晚活动' : '睡前时光');
+});
+
+it('protects the last profile, preserves siblings and switches only when needed', () => {
+  const state = createInitialState();
+  const first = state.activeProfileId;
+  expect(removeProfile(state, first)).toBe(state);
+  const sibling = createProfile('妹妹', 'owl', date);
+  state.profiles.push(sibling);
+  expect(removeProfile(state, 'missing')).toBe(state);
+  expect(removeProfile(state, sibling.id).activeProfileId).toBe(first);
+  const next = removeProfile(state, first);
+  expect(next.activeProfileId).toBe(sibling.id);
+  expect(next.profiles).toEqual([sibling]);
+  expect(parseBackup(serializeBackup(next))?.profiles.map(p => p.id)).toEqual([sibling.id]);
+});
+
+it('keeps three primary tabs and a growth shortcut', () => {
+  mockStorage();
+  const html = renderToStaticMarkup(<App />);
+  expect(html.match(/class="tab[ "]/g)).toHaveLength(3);
+  expect(html).toContain('我的成长');
 });

@@ -9,7 +9,7 @@ import {
   evaluateBadges,
   hashPin, STORAGE_KEY,
 } from '../lib/engine';
-import { loadState, saveState, PREVIOUS_KEY } from '../lib/storage';
+import { removeProfile, loadState, saveState, PREVIOUS_KEY } from '../lib/storage';
 import type { AppState, Catalog, Profile } from '../types';
 
 interface AppContextValue {
@@ -21,6 +21,7 @@ interface AppContextValue {
   updateProfile: (fn: (p: Profile) => Profile) => void;
   updateCatalog: (next: Catalog) => void;
   setActiveProfile: (id: string) => void;
+  manageProfile: (id: string, change: Pick<Profile, 'name' | 'avatar'> | null) => void;
   addProfile: (name: string, avatar: Profile['avatar']) => void;
   verifyPin: (pin: string) => boolean;
   setPin: (pin: string) => void;
@@ -159,6 +160,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       })),
       updateCatalog: (next) => setState((prev) => ({ ...prev, catalogOverride: next })),
       setActiveProfile: (id) => setState((prev) => ({ ...prev, activeProfileId: id })),
+      manageProfile: (id, change) => setState(prev => change ? {
+        ...prev, profiles: prev.profiles.map(p => p.id === id ? { ...p, ...change } : p),
+      } : removeProfile(prev, id)),
       addProfile: (name, avatar) => {
         const p = createProfile(name, avatar, date);
         setState((prev) => ({ ...prev, profiles: [...prev.profiles, p], activeProfileId: p.id }));
