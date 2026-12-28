@@ -161,12 +161,6 @@ progress::-moz-progress-bar { background:#6756e2 }
 .pet-stage-art { padding:10px 0; overflow-wrap:anywhere; text-align:center }
 .pet-info,.pal-name input { min-width:0 }
 .pal-name input { flex:1; width:100% }
-.pal-dock { position:fixed; bottom:22px; right:max(14px,calc((100vw - 1300px)/2)); background:white; border:2px solid #99dfc2; border-radius:50%; display:grid; padding:2px; box-shadow:0 4px 10px #42535c21; z-index:10 }
-@media(max-width:1270px) {
-  .pal-dock { position:sticky; margin:0 12px 14px auto; bottom:calc(78px + env(safe-area-inset-bottom)) }
-  .app:has(.pal-dock) .main { padding-bottom:14px }
-  .app:has(.pal-dock) { padding-bottom:calc(78px + env(safe-area-inset-bottom)) }
-}
 @media(max-width:850px) { .pal-grid { grid-template-columns:repeat(4,minmax(0,1fr)) } }
 @media(max-width:480px) {
   .pal-grid { gap:5px }
@@ -177,7 +171,7 @@ progress::-moz-progress-bar { background:#6756e2 }
   .shortcuts .pal-art { width:56px!important; height:56px!important }
 }
 @media(prefers-reduced-motion:no-preference) {
-  .pal-dock:hover .pal-art,.pal-grid button:hover img { transform:rotate(-7deg) }
+  .pal-grid button:hover img { transform:rotate(-7deg) }
   .forest-finish .pal-art { animation:pop .6s ease-out }
 }
 
@@ -215,3 +209,9 @@ progress::-moz-progress-bar { background:#6756e2 }
 .pal-feedback { position:sticky; top:80px; z-index:2; overflow-wrap:anywhere }
 .pet-hero { align-items:start }
 @media(min-width:851px) { .pet-hero .pet-stage-art { position:sticky; top:90px } }
+
+/* Translate the Kids Learn palette only for the shared controller. */
+.kids-companion { --surface:var(--card); --text:var(--ink); --teal-soft:var(--mint-soft); --shadow:0 14px 46px #26214238 }
+.kids-companion .pal-head .btn { width:44px }
+.kids-companion .pal-home-action { color:var(--blue); background:var(--blue-soft) }
+.kids-companion .pal-hint { line-height:1.35 }

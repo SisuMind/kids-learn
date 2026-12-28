@@ -78,7 +78,7 @@ export declare function palSummary(pet: PetState, lang?: 'zh' | 'en'): {
     value: number;
     max: number;
     look: string;
-    stats: readonly [readonly ["水分" | "Water", number, "water"], readonly ["养分" | "Nutrients" | "饱腹" | "Food", number, "apple"], readonly ["心情" | "Mood", number, "star"], readonly ["亲密度" | "Bond", number, "paw"]];
+    stats: readonly [readonly ["Water" | "水分", number, "water"], readonly ["养分" | "Nutrients" | "饱腹" | "Food", number, "apple"], readonly ["心情" | "Mood", number, "star"], readonly ["亲密度" | "Bond", number, "paw"]];
 };
 export declare function selectPal<T extends PalProfile>(profile: T, id: Species, date: string): T;
 export declare const garden: ShopItem[];
@@ -161,3 +161,4 @@ export interface Summary {
 export * from './actor';
 export * from './storage';
 export * from './wardrobe';
+export * from './ui';

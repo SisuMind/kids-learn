@@ -1,3 +1,4 @@
+import { Companion } from './Companion';
 import { useState, useEffect, useRef } from 'react';
 import { useApp } from '../state/AppContext';
 import { availableStars, feedPet, wearCoat } from '../lib/engine';
@@ -204,7 +205,8 @@ export function PetView() {
       </section>
       <label className="check-inline"><input type="checkbox" checked={!profile.hidePal}
         onChange={e => { const hidePal = !e.target.checked; updateProfile(p => ({...p, hidePal})); }}/>
-        浏览课程和成长页时在边缘显示伙伴</label>
+        在今日、视频库和成长页启用悬浮伙伴</label>
+      {!profile.hidePal && <Companion view="pet" />}
     </div>
   );
 }

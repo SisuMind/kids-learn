@@ -7,7 +7,7 @@ import { KidHome } from './components/KidHome';
 import { VideoLibrary } from './components/VideoLibrary';
 import { VideoPlayer } from './components/VideoPlayer';
 import { QuizView } from './components/QuizView';
-import { PetArt } from './components/PetArt';
+import { Companion } from './components/Companion';
 import { PetView } from './components/PetView';
 import { GrowthView } from './components/GrowthView';
 import { ParentCenter } from './components/ParentCenter';
@@ -158,10 +158,8 @@ function Shell() {
         )}
       </main>
 
-      {!focus && !profile.hidePal && (tab === 'library' || tab === 'growth') &&
-        <button className="pal-dock" aria-label={'去极光森林看' + profile.pet.name} onClick={() => navigate('pet')}>
-          <PetArt pet={profile.pet} size={58}/>
-        </button>}
+      {!focus && !profileMenu && !profile.hidePal && (tab === 'library' || tab === 'growth' || tab === 'home') &&
+        <Companion view={tab} onHome={() => navigate('pet')} />}
       {toast && <div className="toast" role="status"><Icon name="star" /> {toast}</div>}
     </div>
   );
