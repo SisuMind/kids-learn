@@ -1,3 +1,4 @@
+import { applyCare, companion } from '../src/lib/companion';
 import { afterEach, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { PetView } from '../src/components/PetView';
@@ -160,7 +161,7 @@ it('previews four shapes while selecting the correct saved stage and keeping the
   localStorage.setItem('kids-learn:v1',JSON.stringify(state))
   const html=renderToStaticMarkup(<AppProvider><PetView /></AppProvider>)
   for (const n of [0,1,2,3]) expect(html).toContain('pals/cactus-'+n+'.svg')
-  expect(html).toContain('level="2"')
+  expect(html).toContain('data-level="2" data-species="cactus"')
   expect(html).toContain('aria-current="step"')
   expect(localStorage.getItem('kids-learn:v1')).toBe(JSON.stringify(state))
 })
@@ -190,3 +191,32 @@ it('restores equipped accessories and rejects unpaid or duplicate unlocks',async
   child.purchases=[]
   expect(parseBackup(serializeBackup(state))).toBeNull()
 })
+
+it('guards floating care against profile switches, changed species and parent restrictions', () => {
+  const child = profile();
+  const actor = companion(child);
+  const sibling = profile();
+  const plant = selectPal(child,'pine',day);
+  expect(applyCare(sibling,actor,'water',day)).toBe(sibling);
+  expect(applyCare(plant,actor,'spray',day)).toBe(plant);
+  const blocked = {...child,blockPalDock:true};
+  expect(applyCare(blocked,actor,'water',day)).toBe(blocked);
+  const fed = applyCare(child,actor,'water',day);
+  expect(availableStars(fed)).toBe(9);
+  expect(applyCare(fed,actor,'water',day)).toBe(fed);
+  expect(fed.pet.careCount).toBe(1);
+  const played = applyCare(fed,actor,'play',day);
+  expect(applyCare(played,actor,'play',day)).toBe(played);
+  expect(availableStars(played)).toBe(9);
+});
+
+it('preserves family controls on restore without granting sharing', () => {
+  const state = createInitialState();
+  const saved = {...profile(),blockPalDock:true,mutePal:true,sharePal:true};
+  state.profiles=[saved];
+  state.activeProfileId=saved.id;
+  const child = parseBackup(serializeBackup(state))!.profiles[0]!;
+  expect(child).toMatchObject({blockPalDock:true,mutePal:true});
+  expect(child.sharePal).toBeUndefined();
+  expect(parseBackup(JSON.stringify({...state,profiles:[{...saved,mutePal:'no'}]}))).toBeNull();
+});

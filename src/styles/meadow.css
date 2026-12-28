@@ -215,3 +215,27 @@ progress::-moz-progress-bar { background:#6756e2 }
 .kids-companion .pal-head .btn { width:44px }
 .kids-companion .pal-home-action { color:var(--blue); background:var(--blue-soft) }
 .kids-companion .pal-hint { line-height:1.35 }
+
+/* The family home and pocket sheet share the same stage art. Keep targets
+   large enough for a finger while retaining the three-column food tray. */
+button.pal-dock.kids-companion { --pet:calc(clamp(74px, 13vw, 108px)*var(--scale)) }
+.kids-companion .pal-glade { background-size:cover; border:2px solid #fff; box-shadow:0 2px 0 var(--line) }
+.kids-companion .pal-foods button { border-width:2px; box-shadow:0 3px #eee9de; min-height:82px }
+.kids-companion .pal-foods button:enabled { background:#fff8e8; border-color:#ffdf93 }
+.kids-companion .pal-foods button:enabled small { color:#925613 }
+.kids-companion .pal-reply:not(:empty) { font-size:14px; font-weight:bold; color:#4236a3 }
+.kids-companion .pal-tabs .btn[aria-pressed=true] { color:#fff; background:var(--blue) }
+.kids-companion .pal-tabs .btn,.kids-companion .pal-tray>.btn { font-size:15px }
+.kids-companion .pal-head .btn { flex:none }
+.kids-companion .pal-head strong { line-height:1.25 }
+.kids-companion .pal-credit { font-size:16px }
+.kids-companion .pal-level { line-height:1.3 }
+.kids-companion .pal-foods b { font-size:14px; line-height:1.2 }
+.kids-companion .pal-home-action { width:100%; margin-top:4px }
+.kids-companion .pal-options { margin-top:10px }
+.forest-actor { display:block; aspect-ratio:1; background:none; border:0; padding:0; max-width:100%; margin:auto; border-radius:50%; touch-action:manipulation }
+.forest-actor .pal-figure { width:100%; height:100%; display:block; pointer-events:none }
+@media(prefers-reduced-motion:no-preference) {
+  .kids-companion .pal-foods button:enabled:hover svg { transform:translateY(-3px) rotate(-8deg) }
+  .kids-companion .pal-reply:not(:empty) { animation:pop .32s ease-out }
+}

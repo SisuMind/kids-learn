@@ -5,7 +5,7 @@ import { availableStars, feedPet, wearCoat } from '../lib/engine';
 import { mountWardrobe, dress, palSummary, milestones, spendTime, wallet, carePreview, homes, homeIds, ownsHome, useHome, coatIds, coats, garden, isPlant, ownsCoat, pals, selectPal, species, stageFile, stageLabel } from '../lib/pals';
 import type { Coat, ShopItem } from '../types';
 import { Icon } from './Icons';
-import { palImage, PetArt } from './PetArt';
+import { palImage, ForestActor } from './PetArt';
 
 export function PetView() {
   const { profile, catalog, date, updateProfile } = useApp();
@@ -63,7 +63,7 @@ export function PetView() {
       <section className="pet-hero card pal-anchor" id="pal-current" tabIndex={-1}>
         <div className={`pet-stage-art scene-${home}`}>
           <span className="scene-label">{homes[home].label}</span>
-          <PetArt pet={{...pet, coat: colour, careCount: milestones[shown]!}} size={204} reaction={reaction}/>
+          <ForestActor pet={{...pet, coat: colour, careCount: milestones[shown]!}} size={204} reaction={reaction}/>
           <b>{peek !== null ? '造型预览 · ' + stageName(shown) : preview ? '试穿中 · ' + coats[colour].label : pet.name + ' · ' + stageLabel(pet)}</b>
         </div>
         <div className="pet-info">
@@ -203,10 +203,15 @@ export function PetView() {
         </div>
         <p className="small muted">换伙伴时，原来的伙伴会在森林里休息，名字和成长记录都会保留。</p>
       </section>
+      <section className="card">
+      <h2>伙伴陪伴</h2>
+      {profile.blockPalDock ? <p className="muted">家长已关闭悬浮伙伴，你仍然可以在这里照顾它。</p> :
       <label className="check-inline"><input type="checkbox" checked={!profile.hidePal}
         onChange={e => { const hidePal = !e.target.checked; updateProfile(p => ({...p, hidePal})); }}/>
-        在今日、视频库和成长页启用悬浮伙伴</label>
-      {!profile.hidePal && <Companion view="pet" />}
+        在今日、视频库和成长页启用悬浮伙伴</label>}
+      {!profile.hidePal && !profile.blockPalDock && <Companion view="pet" />}
+      {profile.mutePal && <p className="small muted">家长已关闭伙伴音效。</p>}
+      </section>
     </div>
   );
 }

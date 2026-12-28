@@ -158,7 +158,7 @@ function Shell() {
         )}
       </main>
 
-      {!focus && !profileMenu && !profile.hidePal && (tab === 'library' || tab === 'growth' || tab === 'home') &&
+      {!focus && !profileMenu && !profile.hidePal && !profile.blockPalDock && (tab === 'library' || tab === 'growth' || tab === 'home') &&
         <Companion view={tab} onHome={() => navigate('pet')} />}
       {toast && <div className="toast" role="status"><Icon name="star" /> {toast}</div>}
     </div>

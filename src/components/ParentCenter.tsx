@@ -279,6 +279,13 @@ export function ParentCenter() {
           </section>
           <section className="card">
             <h2>学习伙伴 · {profile.name}</h2>
+            <label className="check-inline"><input type="checkbox" checked={!profile.blockPalDock}
+              onChange={e => { const blockPalDock = !e.target.checked; updateProfile(p => ({...p,blockPalDock})); }} />
+              允许显示悬浮伙伴</label>
+            <label className="check-inline"><input type="checkbox" checked={!profile.mutePal}
+              onChange={e => { const mutePal = !e.target.checked; updateProfile(p => ({...p,mutePal})); }} />
+              允许伙伴互动音效</label>
+            <p className="small muted">只对当前孩子生效。看视频和做题时伙伴会自动收起。关闭悬浮后，仍能在「伙伴」页照顾它。</p>
             <label className="check-inline"><input type="checkbox" checked={Boolean(profile.sharePal)}
               onChange={e => { const sharePal = e.target.checked; updateProfile(p => ({ ...p, sharePal })); }} />
               允许本机 Finnish Learn 连接这个孩子的伙伴</label>

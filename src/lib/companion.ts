@@ -12,7 +12,7 @@ export function companion(profile: Profile): Summary {
 // child, outfit quote or wallet may have changed since the sheet was drawn.
 export function applyCare(profile:Profile, expected:Summary, action:Parameters<DockHost['care']>[1], date:string):Profile {
   const current = companion(profile);
-  if (profile.hidePal || expected.id !== current.id || expected.species !== current.species ||
+  if (profile.hidePal || profile.blockPalDock || expected.id !== current.id || expected.species !== current.species ||
       date < profile.pet.lastDecayDate) return profile;
   if (typeof action === 'object') return dress(profile,action.ids,date,action.quote);
   if (action === 'play') return spendTime(profile,date);

@@ -4,6 +4,11 @@ import { useApp } from '../state/AppContext';
 import { createPalDock } from '../lib/pals';
 import { applyCare, companion } from '../lib/companion';
 import field from '../assets/field.svg';
+import garden from '../assets/garden.svg';
+import cabin from '../assets/cabin.svg';
+import lights from '../assets/lights.svg';
+
+const scenes = {meadow: field, garden, cabin, lights};
 
 interface Props {
   view: string;
@@ -24,7 +29,9 @@ export function Companion({view,onHome}:Props) {
       storageKey: 'kids:pal-dock:v1:' + encodeURIComponent(owner),
       base: import.meta.env.BASE_URL + 'pals/',
       theme: 'kids-companion',
-      scene: field,
+      scene: scenes[latest.current.profile.home ?? 'meadow'],
+      soundEnabled: () => !latest.current.profile.mutePal,
+      audioBusy: () => !!document.querySelector('video,iframe'),
       homeLabel: '去极光森林',
       day: () => latest.current.date,
       current: () => companion(latest.current.profile),
@@ -53,6 +60,6 @@ export function Companion({view,onHome}:Props) {
       dock.destroy();
       host?.replaceChildren();
     };
-  }, [profile.id,profile.pet.species,view,date]);
+  }, [profile.id,profile.pet.species,profile.home,profile.mutePal,view,date]);
   return view==='pet' ? <div ref={settings} className="kids-companion" /> : null;
 }

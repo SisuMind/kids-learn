@@ -98,6 +98,9 @@ export interface Profile extends PalProfile {
   videos: Record<string, VideoProgress>;
   wrongQueue: WrongItem[];
   hidePal?: boolean;
+  // Parent restrictions are independent of the child's dock preferences.
+  blockPalDock?: boolean;
+  mutePal?: boolean;
   studyDays: string[];
   badges: Record<string, string>;
 }

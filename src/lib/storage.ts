@@ -56,6 +56,7 @@ function validProfile(p: Profile) {
     (p.goal === undefined || homeIds.includes(p.goal)) &&
     (p.resting === undefined || (record(p.resting) && Object.entries(p.resting).every(([key,pet]) =>
       key !== (p.pet.species ?? 'fox') && pet?.species === key && validPet(pet,p.purchases)))) &&
+    [p.hidePal, p.blockPalDock, p.mutePal].every(flag => flag === undefined || typeof flag === 'boolean') &&
     (p.sharePal === undefined || typeof p.sharePal === 'boolean') &&
     (p.finnishGroups === undefined || strings(p.finnishGroups)) &&
     Object.values(p.settings).every(amount) && strings(p.studyDays) && record(p.badges) &&
