@@ -10,11 +10,15 @@ import {
   hashPin, STORAGE_KEY,
 } from '../lib/engine';
 import { removeProfile, loadState, saveState, PREVIOUS_KEY } from '../lib/storage';
+import { clearMedia, listMedia, withMedia, type MediaEntry } from '../lib/localMedia';
 import { defaultPlayback } from '../lib/playback';
 import type { PlaybackPolicy, AppState, Catalog, Profile } from '../types';
 
 interface AppContextValue {
   state: AppState;
+  media: MediaEntry[];
+  setMedia: (entries: MediaEntry[]) => void;
+  mediaStatus: 'loading' | 'ready' | 'unavailable';
   playback: PlaybackPolicy;
   setPlayback: (playback: PlaybackPolicy) => void;
   profile: Profile;
@@ -42,6 +46,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const lastRaw = useRef(initial.raw);
   const blocked = useRef(Boolean(initial.warning));
   const restoring = useRef(false);
+  const [media, setMedia] = useState<MediaEntry[]>([]);
+  const [mediaStatus, setMediaStatus] = useState<AppContextValue['mediaStatus']>('loading');
+  useEffect(() => {
+    let alive = true;
+    listMedia().then(entries => {
+      if (alive) { setMedia(entries); setMediaStatus('ready'); }
+    }).catch(() => { if (alive) setMediaStatus('unavailable'); });
+    return () => { alive = false; };
+  }, []);
+  const catalog = useMemo(() => withMedia(state.catalogOverride ?? defaultCatalog, media), [state.catalogOverride, media]);
   const [date, setDate] = useState(today);
 
   useEffect(() => {
@@ -131,7 +145,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const value = useMemo<AppContextValue>(() => {
     const active = state.profiles.find((p) => p.id === state.activeProfileId) ?? state.profiles[0];
     if (!active) throw new Error('No profile available');
-    const catalog: Catalog = state.catalogOverride ?? defaultCatalog;
+
 
     const updateProfile = (fn: (p: Profile) => Profile) => {
       setState((prev) => ({
@@ -153,6 +167,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
     return {
       state,
+      media, setMedia, mediaStatus,
       playback: state.playback ?? defaultPlayback,
       setPlayback: playback => setState(prev => ({ ...prev, playback })),
       profile: active,
@@ -192,6 +207,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             setWarning('其他页面已更新进度，请刷新后再清除。');
             return;
           }
+          if (typeof indexedDB !== 'undefined') await clearMedia();
           clearPals();
           localStorage.removeItem(PREVIOUS_KEY);
           localStorage.removeItem(STORAGE_KEY);
@@ -203,7 +219,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         window.location.reload();
       },
     };
-  }, [state, date]);
+  }, [state, date, catalog, media, mediaStatus]);
 
   return <AppContext.Provider value={value}>{(warning || palWarning) && <div className="storage-warning" role="alert">{warning || palWarning}</div>}
     {children}</AppContext.Provider>;

@@ -1,3 +1,4 @@
+import { MediaLibrary } from './MediaLibrary';
 import { Panel } from './Panel';
 import { WeekEditor } from './Timetable';
 import { useEffect, useRef, useState } from 'react';
@@ -243,6 +244,7 @@ export function ParentCenter() {
               </select>
             </label>}
 
+      {tab === 'collections' && <MediaLibrary />}
       {tab === 'collections' && (
         <section className="card">
           <h2><Icon name="upload" /> 批量导入视频链接</h2>
@@ -496,7 +498,7 @@ export function ParentCenter() {
             {pinMsg && <div className="notice" role="status">{pinMsg}</div>}
             <hr />
             <button type="button" className="btn danger" onClick={() => {
-              if (window.confirm('确定清空所有孩子、星星、伙伴与成长记录吗？此操作不可撤销，请先导出备份。')) resetAll();
+              if (window.confirm('确定清空所有孩子、本机视频、星星、伙伴与成长记录吗？此操作不可撤销，请先导出备份。')) resetAll();
             }}>清空本机全部数据</button>
           </section>
         </>

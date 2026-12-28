@@ -30,7 +30,7 @@ const tabs: Array<{ id: Tab; label: string; icon: string }> = [
 ];
 
 function Shell() {
-  const { profile, catalog, playback, date, updateProfile, state, setActiveProfile } = useApp();
+  const { media, profile, catalog, playback, date, updateProfile, state, setActiveProfile } = useApp();
   const dock = useRef<PalDock | null>(null);
   const [tab, setTab] = useState<Tab>('home');
   const [focus, setFocus] = useState<Focus>(null);
@@ -67,7 +67,7 @@ function Shell() {
 
   function openVideo(video: VideoItem) {
     if (!isUnlocked(profile, catalog, video)) return;
-    if (!sourceFor(video, playback) && playback.missing === 'quiz' && video.quiz.length) {
+    if (!sourceFor(video, playback, media) && playback.missing === 'quiz' && video.quiz.length) {
       openQuiz(video);
       return;
     }

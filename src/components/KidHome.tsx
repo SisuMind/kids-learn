@@ -21,7 +21,7 @@ const stickers: Record<string, string> = {
 };
 
 export function KidHome({ onOpenWeek, onOpenVideo, onOpenQuiz, onGoPet, onGoGrowth }: KidHomeProps) {
-  const { profile, catalog, date, playback } = useApp();
+  const { media, profile, catalog, date, playback } = useApp();
   const [now, setNow] = useState(() => new Date());
   const hour = now.getHours();
   useEffect(() => {
@@ -32,7 +32,7 @@ export function KidHome({ onOpenWeek, onOpenVideo, onOpenQuiz, onGoPet, onGoGrow
   const { days, today, mode } = scheduleWeek(profile, date);
   const plan = days[today]!;
   const day = getDay(profile, date);
-  const tasks = useMemo(() => chooseDailyTasks(profile, catalog, date, video => !!sourceFor(video, playback)), [profile, catalog, date, playback]);
+  const tasks = useMemo(() => chooseDailyTasks(profile, catalog, date, video => !!sourceFor(video, playback, media)), [profile, catalog, date, playback, media]);
   const byId = useMemo(() => new Map(catalog.videos.map(v => [v.id, v])), [catalog]);
   const streak = streakInfo(profile.studyDays, date);
   const { pet } = profile;

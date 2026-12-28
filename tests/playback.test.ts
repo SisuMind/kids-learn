@@ -1,3 +1,4 @@
+import { mediaKey, matchFiles, withMedia } from '../src/lib/localMedia';
 import { expect, it } from 'vitest';
 import { defaultCatalog } from '../src/data/defaultCatalog';
 import { chooseDailyTasks, createInitialState } from '../src/lib/engine';
@@ -19,4 +20,18 @@ it('requires parent opt-in for YouTube and gives strict mode precedence over bot
   expect(parseBackup(serializeBackup(state))?.playback).toEqual(strict);
   expect(chooseDailyTasks(state.profiles[0]!, defaultCatalog, '2026-12-28',
     video => !!sourceFor(video, strict)).watch).toEqual([]);
+});
+
+it('matches files in natural order and keeps replacements independent of catalog exports', () => {
+  const batch = matchFiles([new File([], '10.mp4'), new File([], '2.mp4')], [yt, bili], 1);
+  expect(batch[0]?.file.name).toBe('2.mp4');
+  expect(batch[0]?.video).toBe(bili);
+  expect(batch[1]?.video).toBeUndefined();
+  const file = { id: 'local-one', category: 'english', name: 'story.mp4', size: 15, revision: '1' };
+  const replacement = { ...file, target: mediaKey(yt) };
+  expect(sourceFor(yt, strict, [replacement])).toBe('local');
+  expect(sourceFor({ ...yt, videoId: 'different' }, strict, [replacement])).toBeNull();
+  const merged = withMedia(defaultCatalog, [file, replacement]);
+  expect(merged.videos).toHaveLength(defaultCatalog.videos.length + 1);
+  expect(merged.videos.at(-1)?.visibility).toBe('private');
 });

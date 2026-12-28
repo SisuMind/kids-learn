@@ -1,4 +1,5 @@
-import { sourceFor } from '../lib/playback';
+import { readMedia } from '../lib/localMedia';
+import { localEntry, sourceFor } from '../lib/playback';
 import { bilibiliEmbedUrl } from '../lib/urlParser';
 import { useEffect, useRef, useState } from 'react';
 import type { VideoItem } from '../types';
@@ -61,8 +62,27 @@ function loadYouTubeApi(): Promise<YTNamespace> {
 }
 
 export function VideoPlayer(props: VideoPlayerProps) {
-  const { playback } = useApp();
-  if (!sourceFor(props.video, playback)) return (
+  const { playback, media, mediaStatus } = useApp();
+  const local = localEntry(props.video, media);
+  const [file, setFile] = useState<{ revision: string; url?: string }>();
+  useEffect(() => {
+    if (!local) return;
+    let active = true;
+    let url: string | undefined;
+    readMedia(local.id).then(blob => {
+      if (!active) return;
+      if (blob) url = URL.createObjectURL(blob);
+      setFile({ revision: local.revision, url });
+    }).catch(() => { if (active) setFile({ revision: local.revision }); });
+    return () => {
+      active = false;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [local]);
+  if (mediaStatus === 'loading' || (local && local.revision !== file?.revision)) {
+    return <button className="btn outline" onClick={props.onBack}>正在读取本机视频 · 返回</button>;
+  }
+  if (!sourceFor(props.video, playback, media) || (local && !file?.url)) return (
     <section className="card page-stack">
       <h2>{props.video.title}</h2>
       <p>这集还没有可用的视频，请家长在课程管理里添加片源。</p>
@@ -70,7 +90,8 @@ export function VideoPlayer(props: VideoPlayerProps) {
       <button className="btn outline" onClick={props.onBack}>返回课程</button>
     </section>
   );
-  return <Player {...props} />;
+  return <Player {...props} video={local && file?.url
+    ? { ...props.video, provider: 'mp4', videoId: file.url } : props.video} />;
 }
 
 function Player({ video, watched, hasQuiz, quizDone, nextEpisode, onBack, onWatched, onQuiz, onNext }: VideoPlayerProps) {

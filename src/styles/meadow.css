@@ -261,3 +261,10 @@ body:has(.panel[open]) { overflow:hidden }
   .habit-week div { font-size:12px }
   .mission-title { flex-wrap:wrap; gap:4px }
 }
+
+.media-admin fieldset { padding:0; border:0; min-width:0; margin:0 }
+.media-admin select { max-width:100%; min-width:0; width:100% }
+.media-admin ol,.media-files { max-height:240px; overflow:auto; overflow-wrap:anywhere; margin:0; background:var(--bg); border-radius:14px; padding:10px 12px 10px 36px }
+.media-files { padding:12px }
+.media-files label { display:flex; align-items:center; gap:10px; padding:8px }
+.media-admin .btn { cursor:pointer }
