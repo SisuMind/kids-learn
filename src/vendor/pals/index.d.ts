@@ -64,8 +64,19 @@ export declare const coats: Record<Coat, {
 }>;
 export declare const coatIds: Coat[];
 export declare const isPlant: (id?: Species) => id is "pine" | "sunflower" | "cactus";
-export declare const stageIndex: (n: number) => 0 | 1 | 2 | 3;
-export declare function stageLabel(pet: PetState): string;
+export declare const milestones: readonly [0, 3, 10, 25];
+export declare const stageIndex: (n: number) => number;
+export declare function stageLabel(pet: Pick<PetState, 'species' | 'careCount'>, lang?: 'zh' | 'en'): string;
+export declare function palSummary(pet: PetState, lang?: 'zh' | 'en'): {
+    level: number;
+    next: 0 | 3 | 10 | 25 | undefined;
+    stage: string;
+    remaining: number;
+    value: number;
+    max: number;
+    look: string;
+    stats: readonly [readonly ["水分" | "Water", number, "water"], readonly ["养分" | "Nutrients" | "饱腹" | "Food", number, "apple"], readonly ["心情" | "Mood", number, "star"], readonly ["亲密度" | "Bond", number, "paw"]];
+};
 export declare function selectPal<T extends PalProfile>(profile: T, id: Species, date: string): T;
 export declare const garden: ShopItem[];
 export declare const ownsCoat: (p: PalProfile, id: Coat) => boolean;

@@ -164,3 +164,15 @@ it('previews four shapes while selecting the correct saved stage and keeping the
   expect(html).toContain('aria-current="step"')
   expect(localStorage.getItem('kids-learn:v1')).toBe(JSON.stringify(state))
 })
+
+it('puts live growth and care ahead of the picker for a fully grown pal',()=>{
+  storage()
+  const state=createInitialState()
+  state.profiles[0]!.pet.careCount=32
+  localStorage.setItem('kids-learn:v1',JSON.stringify(state))
+  const html=renderToStaticMarkup(<AppProvider><PetView /></AppProvider>)
+  expect(html).toContain('已成为森林守护者')
+  expect(html).toContain('aria-label="本阶段成长进度" value="1" max="1"')
+  expect(html.indexOf('id="pal-care"')).toBeLessThan(html.indexOf('id="pal-picker"'))
+  expect(html).not.toContain('再照顾')
+})

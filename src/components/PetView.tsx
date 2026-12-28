@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useApp } from '../state/AppContext';
 import { availableStars, feedPet, wearCoat } from '../lib/engine';
-import { bondOf, spendTime, wallet, carePreview, homes, homeIds, ownsHome, useHome, coatIds, coats, garden, isPlant, ownsCoat, pals, selectPal, species, stageIndex, stageFile, stageLabel } from '../lib/pals';
+import { palSummary, milestones, spendTime, wallet, carePreview, homes, homeIds, ownsHome, useHome, coatIds, coats, garden, isPlant, ownsCoat, pals, selectPal, species, stageFile, stageLabel } from '../lib/pals';
 import type { Coat, ShopItem } from '../types';
 import { Icon } from './Icons';
 import { palImage, PetArt } from './PetArt';
@@ -22,9 +22,13 @@ export function PetView() {
   const home = profile.home ?? 'meadow';
   const goal = profile.goal;
   const plant = isPlant(active);
-  const milestones = [0,3,10,25];
-  const level = stageIndex(pet.careCount);
-  const next = milestones[level+1];
+  const summary = palSummary(pet);
+  const {level, next, remaining} = summary;
+  function jump(id: string) {
+    const target = document.getElementById(id);
+    target?.focus({preventScroll:true});
+    target?.scrollIntoView({block:'start'});
+  }
   const [peek,setPeek] = useState<number | null>(null);
   const shown = peek ?? level;
   const stageName = (i:number) => stageLabel({...pet,careCount:milestones[i]!});
@@ -45,28 +49,38 @@ export function PetView() {
         <img src={palImage('sisu')} width="74" height="74" alt="松树精灵 Sisu" />
         <div><h1>极光森林</h1><p>我是 Sisu。选一位伙伴，和你一起长大吧！</p></div>
       </div>
-      <section className="card">
-        <h2>我的伙伴</h2>
-        <div className="pal-grid">
-          {species.map(id => <button key={id} aria-pressed={id === active} onClick={() => {
-            if (id === active) return;
-            updateProfile(p => selectPal(p, id, date));
-            setName(profile.resting?.[id]?.name ?? pals[id][0]);
-            setMessage(''); setPreview(null); setPeek(null); setReaction('');
-          }}>
-            <img src={palImage(id)} alt="" />
-            <b>{pals[id][0]}</b><small lang="fi">{pals[id][1]}</small>
-          </button>)}
-        </div>
-        <p className="small muted">换伙伴时，原来的伙伴会在森林里休息，名字和成长记录都会保留。</p>
-      </section>
-      <section className="pet-hero card">
+      <section className="pet-hero card pal-anchor" id="pal-current" tabIndex={-1}>
         <div className={`pet-stage-art scene-${home}`}>
           <span className="scene-label">{homes[home].label}</span>
           <PetArt pet={{...pet, coat: colour, careCount: milestones[shown]!}} size={204} reaction={reaction}/>
           <b>{peek !== null ? '造型预览 · ' + stageName(shown) : preview ? '试穿中 · ' + coats[colour].label : pet.name + ' · ' + stageLabel(pet)}</b>
         </div>
         <div className="pet-info">
+          <div className="pal-heading">
+            <h2>{pet.name} · {summary.stage}</h2>
+            <span className="metric"><Icon name="star" /> {stars} 颗可用星</span>
+          </div>
+          <div className="pal-growth">
+            <strong>{remaining ? `再照顾 ${remaining} 次就到「${stageName(level+1)}」啦` : '已成为森林守护者！'}</strong>
+            <small>已照顾 {pet.careCount} 次</small>
+            <progress aria-label="本阶段成长进度" value={summary.value} max={summary.max}/>
+          </div>
+          <div className="pal-stats">
+            {summary.stats.map(([label,value,icon]) => <label key={icon}>
+              <Icon name={icon} size={18}/>{label}<b>{value}</b>
+              <progress max={100} value={value}/>
+            </label>)}
+          </div>
+          <div className="pal-actions">
+            <button className="btn outline" disabled={played} onClick={() => {
+              setPreview(null); setPeek(null); setReaction('play:'+date);
+              updateProfile(p => spendTime(p,date));
+              setMessage(`和${pet.name}度过了一段快乐时光！`);
+            }}>{played ? '今天已陪伴' : (plant ? '说说话 · 免费' : '一起玩 · 免费')}</button>
+            <button className="btn primary" onClick={()=>jump('pal-care')}>{plant ? '浇水与施肥' : '喝水与投喂'}</button>
+            <button className="btn ghost" onClick={()=>jump('pal-picker')}>换伙伴</button>
+          </div>
+          <p className="muted small">用星星照顾伙伴才能长大。免费陪伴会增加心情和亲密度。</p>
           <div className="pal-trail" role="group" aria-label="成长造型预览">
             {milestones.map((count,i) => <button type="button" key={count}
               aria-pressed={shown===i} aria-current={level===i ? 'step' : undefined}
@@ -77,46 +91,37 @@ export function PetView() {
             </button>)}
           </div>
           {peek!==null && <button type="button" className="btn ghost" onClick={()=>setPeek(null)}>返回当前造型</button>}
-          <form className="pal-name" onSubmit={event => {
-            event.preventDefault();
-            if (!name.trim()) return;
-            updateProfile(p => ({ ...p, pet: { ...p.pet, name: name.trim() } }));
-            setMessage('新名字已保存');
-          }}>
-            <input aria-label="伙伴昵称" maxLength={12} value={name} onChange={e => setName(e.target.value)}/>
-            <button className="btn outline" disabled={!name.trim() || name.trim() === pet.name}>改名</button>
-          </form>
-          <div className="bars">
-            <div className="bar-row"><Icon name="water" size={18}/><span>水分</span><div className="bar"><i style={{width: pet.water+'%'}}/></div><b>{pet.water}</b></div>
-            <div className="bar-row"><Icon name="apple" size={18}/><span>{plant ? '养分' : '饱腹'}</span><div className="bar food"><i style={{width: pet.food+'%'}}/></div><b>{pet.food}</b></div>
-            <div className="bar-row"><Icon name="star" size={18}/><span>心情</span><div className="bar mood"><i style={{width: pet.mood+'%'}}/></div><b>{pet.mood}</b></div>
-            <div className="bar-row"><Icon name="paw" size={18}/><span>亲密度</span><div className="bar mood"><i style={{width: bondOf(pet)+'%'}}/></div><b>{bondOf(pet)}</b></div>
-          </div>
-          <button className="btn outline" disabled={played} onClick={() => {
-            setPeek(null); setReaction('play:'+date);
-            updateProfile(p => spendTime(p,date));
-            setMessage(`和${pet.name}度过了一段快乐时光！`);
-          }}>{played ? '今天已陪伴' : (plant ? '说说话 · 免费' : '一起玩 · 免费')}</button>
-          <p>已照顾 {pet.careCount} 次{next ? ` · 再照顾 ${next - pet.careCount} 次就能长大啦` : ' · 已成为森林的守护者'}</p>
-          <h2>星星衣柜</h2>
-          <div className="row gap">
-            {coatIds.map(id => <button key={id} className={'chip ' + (id === colour ? 'active' : '')}
-              aria-pressed={colour === id} onClick={() => { setPeek(null); setPreview(id); }}>
-              {coats[id].label}{ownsCoat(profile,id) ? '' : ' · ' + coats[id].price + '★'}
-            </button>)}
-          </div>
-          {preview && <div className="row gap">
-            <button className="btn primary" disabled={stars < price} onClick={() => {
-              updateProfile(p => wearCoat(p, colour, date));
-              setPreview(null); setMessage('已换上' + coats[colour].label + '装扮');
-            }}>{price ? (stars < price ? '星星还不够' : `用 ${price} 星解锁并穿上`) : '穿上它'}</button>
-            <button className="btn ghost" onClick={() => setPreview(null)}>取消试穿</button>
-          </div>}
-          <small>试穿免费，解锁一次就能给你所有的伙伴穿。</small>
+          <details className="pal-tools" onToggle={e => { if (!e.currentTarget.open) setPreview(null); }}>
+            <summary>改名与星星衣柜 · {summary.look}</summary>
+            <form className="pal-name" onSubmit={event => {
+              event.preventDefault();
+              if (!name.trim()) return;
+              updateProfile(p => ({ ...p, pet: { ...p.pet, name: name.trim() } }));
+              setMessage('新名字已保存');
+            }}>
+              <input aria-label="伙伴昵称" maxLength={12} value={name} onChange={e => setName(e.target.value)}/>
+              <button className="btn outline" disabled={!name.trim() || name.trim() === pet.name}>改名</button>
+            </form>
+
+            <div className="row gap">
+              {coatIds.map(id => <button key={id} className={'chip ' + (id === colour ? 'active' : '')}
+                aria-pressed={colour === id} onClick={() => { setPeek(null); setPreview(id); }}>
+                {coats[id].label}{ownsCoat(profile,id) ? '' : ' · ' + coats[id].price + '★'}
+              </button>)}
+            </div>
+            {preview && <div className="row gap">
+              <button className="btn primary" disabled={stars < price} onClick={() => {
+                updateProfile(p => wearCoat(p, colour, date));
+                setPreview(null); setMessage('已换上' + coats[colour].label + '装扮');
+              }}>{price ? (stars < price ? '星星还不够' : `用 ${price} 星解锁并穿上`) : '穿上它'}</button>
+              <button className="btn ghost" onClick={() => setPreview(null)}>取消试穿</button>
+            </div>}
+            <small>试穿免费，解锁一次就能给你所有的伙伴穿。</small>
+          </details>
         </div>
       </section>
-      {message && <div className="notice" role="status">{message}</div>}
-      <section className="card">
+      {message && <div className="notice pal-feedback" role="status">{message}</div>}
+      <section className="card pal-anchor" id="pal-care" tabIndex={-1}>
         <div className="section-head">
           <h2><Icon name="star" /> {plant ? '花园小屋' : '星星商店'}</h2>
           <span className="metric"><Icon name="star" /> {stars} 颗可用星</span>
@@ -132,7 +137,7 @@ export function PetView() {
             <div key={item.id} className="shop-item">
               <div className="shop-icon"><Icon name={item.icon} size={26} /></div>
               <b>{item.name}</b><span className="muted small">{item.description}</span>
-              <small>{effect.reason && stars >= item.price ? effect.reason : gains.join(' · ')}</small>
+              <small>{effect.reason || gains.join(' · ')}</small>
               <button type="button" className="btn primary" disabled={Boolean(effect.reason)} onClick={() => care(item)}>
                 {item.price ? `${item.price} 星` : '免费'} · {plant ? '照顾' : '投喂'}
               </button>
@@ -162,6 +167,22 @@ export function PetView() {
               <button className="btn ghost" onClick={() => updateProfile(p => ({...p, goal:id}))}>设为目标</button>}
           </article>;
         })}</div>
+      </section>
+      <section className="card pal-anchor" id="pal-picker" tabIndex={-1}>
+        <h2>我的伙伴</h2>
+        <div className="pal-grid">
+          {species.map(id => <button key={id} aria-pressed={id === active} onClick={() => {
+            jump('pal-current');
+            if (id === active) return;
+            updateProfile(p => selectPal(p, id, date));
+            setName(profile.resting?.[id]?.name ?? pals[id][0]);
+            setMessage(''); setPreview(null); setPeek(null); setReaction('');
+          }}>
+            <img src={palImage(id)} alt="" />
+            <b>{pals[id][0]}</b><small lang="fi">{pals[id][1]}</small>
+          </button>)}
+        </div>
+        <p className="small muted">换伙伴时，原来的伙伴会在森林里休息，名字和成长记录都会保留。</p>
       </section>
       <label className="check-inline"><input type="checkbox" checked={!profile.hidePal}
         onChange={e => { const hidePal = !e.target.checked; updateProfile(p => ({...p, hidePal})); }}/>
