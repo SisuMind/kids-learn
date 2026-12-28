@@ -1,3 +1,4 @@
+import { sourceFor } from '../lib/playback';
 import { bilibiliEmbedUrl } from '../lib/urlParser';
 import { useEffect, useRef, useState } from 'react';
 import type { VideoItem } from '../types';
@@ -59,7 +60,20 @@ function loadYouTubeApi(): Promise<YTNamespace> {
   return apiPromise;
 }
 
-export function VideoPlayer({ video, watched, hasQuiz, quizDone, nextEpisode, onBack, onWatched, onQuiz, onNext }: VideoPlayerProps) {
+export function VideoPlayer(props: VideoPlayerProps) {
+  const { playback } = useApp();
+  if (!sourceFor(props.video, playback)) return (
+    <section className="card page-stack">
+      <h2>{props.video.title}</h2>
+      <p>这集还没有可用的视频，请家长在课程管理里添加片源。</p>
+      {props.hasQuiz && <button className="btn primary" onClick={props.onQuiz}>直接做小测</button>}
+      <button className="btn outline" onClick={props.onBack}>返回课程</button>
+    </section>
+  );
+  return <Player {...props} />;
+}
+
+function Player({ video, watched, hasQuiz, quizDone, nextEpisode, onBack, onWatched, onQuiz, onNext }: VideoPlayerProps) {
   const [seconds, setSeconds] = useState(0);
   const [ended, setEnded] = useState(false);
   const iframeRef = useRef<HTMLIFrameElement>(null);

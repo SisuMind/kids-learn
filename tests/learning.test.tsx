@@ -83,7 +83,7 @@ describe('learning screens', () => {
     expect(home).toContain('3 道练习题');
     expect(home).not.toContain('存档异常');
     const profile = state.profiles[0]!;
-    state.profiles[0] = completeWatch(profile, defaultCatalog.videos[0]!, profile.createdAt).profile;
+    state.profiles[0] = completeWatch(profile, defaultCatalog.videos.find(v => v.provider === 'bilibili')!, profile.createdAt).profile;
     mockStorage(JSON.stringify(state));
     expect(renderToStaticMarkup(<App/>)).toContain('看完啦，来试试小测');
   });

@@ -1,3 +1,4 @@
+import { normalizePlayback } from './playback';
 import { validSchedules } from './schedule';
 import type { AppState, Profile, Catalog } from '../types';
 import { createInitialState, STORAGE_KEY } from './engine';
@@ -99,7 +100,7 @@ export function normalizeState(raw: unknown): AppState | null {
         if (!v.quiz.length && original?.videoId === v.videoId) v.quiz = original.quiz;
       }
     }
-    return { version: 1, parentPinHash: s.parentPinHash, profiles, activeProfileId, catalogOverride };
+    return { version: 1, playback: normalizePlayback(s.playback), parentPinHash: s.parentPinHash, profiles, activeProfileId, catalogOverride };
   } catch {
     return null;
   }

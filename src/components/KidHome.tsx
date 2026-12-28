@@ -1,3 +1,4 @@
+import { sourceFor } from '../lib/playback';
 import { modes, scheduleWeek } from '../lib/schedule';
 import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../state/AppContext';
@@ -20,7 +21,7 @@ const stickers: Record<string, string> = {
 };
 
 export function KidHome({ onOpenWeek, onOpenVideo, onOpenQuiz, onGoPet, onGoGrowth }: KidHomeProps) {
-  const { profile, catalog, date } = useApp();
+  const { profile, catalog, date, playback } = useApp();
   const [now, setNow] = useState(() => new Date());
   const hour = now.getHours();
   useEffect(() => {
@@ -31,7 +32,7 @@ export function KidHome({ onOpenWeek, onOpenVideo, onOpenQuiz, onGoPet, onGoGrow
   const { days, today, mode } = scheduleWeek(profile, date);
   const plan = days[today]!;
   const day = getDay(profile, date);
-  const tasks = useMemo(() => chooseDailyTasks(profile, catalog, date), [profile, catalog, date]);
+  const tasks = useMemo(() => chooseDailyTasks(profile, catalog, date, video => !!sourceFor(video, playback)), [profile, catalog, date, playback]);
   const byId = useMemo(() => new Map(catalog.videos.map(v => [v.id, v])), [catalog]);
   const streak = streakInfo(profile.studyDays, date);
   const { pet } = profile;
@@ -71,7 +72,7 @@ export function KidHome({ onOpenWeek, onOpenVideo, onOpenQuiz, onGoPet, onGoGrow
         <b>还有 {due.length} 道错题，来复习吧！</b>
         <button className="btn outline" onClick={() => onOpenQuiz(review)}>复习这集</button>
       </section>}
-      {!total && <p className="card">请家长先添加视频。</p>}
+      {!total && <p className="card">暂无可播放的任务。可以去视频库做独立小测，或请家长添加视频。</p>}
       <div className="missions">
         {tasks.watch.map(id => {
           const v = byId.get(id);

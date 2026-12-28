@@ -1,3 +1,4 @@
+import { sourceFor } from '../lib/playback';
 import { useMemo, useState } from 'react';
 import { useApp } from '../state/AppContext';
 import type { VideoItem } from '../types';
@@ -12,7 +13,7 @@ interface VideoLibraryProps {
 const PAGE_SIZE = 24;
 
 export function VideoLibrary({ onOpenVideo, onOpenQuiz }: VideoLibraryProps) {
-  const { catalog, profile } = useApp();
+  const { catalog, profile, playback } = useApp();
   const [practice, setPractice] = useState(false);
   const [categoryId, setCategoryId] = useState<string>('all');
   const byId = useMemo(() => new Map(catalog.videos.map(v => [v.id, v])), [catalog.videos]);
@@ -95,7 +96,7 @@ export function VideoLibrary({ onOpenVideo, onOpenQuiz }: VideoLibraryProps) {
                 aria-label={unlocked ? v.title : `${v.title}（看完前面的集后解锁）`}
               >
                 <div className="video-thumb">
-                  {v.provider === 'youtube' && (
+                  {sourceFor(v, playback) === 'youtube' && (
                     <img
                       src={`https://i.ytimg.com/vi/${encodeURIComponent(v.videoId)}/hqdefault.jpg`}
                       alt=""
@@ -109,6 +110,7 @@ export function VideoLibrary({ onOpenVideo, onOpenQuiz }: VideoLibraryProps) {
                   {v.episode && <span className="thumb-platform">第 {v.episode} 集</span>}
                 </div>
                 <div className="video-meta">
+                  {!sourceFor(v, playback) && <span className="pill">待补片源</span>}
                   {done && <span className="pill done-pill"><Icon name="check" size={13} /> 学过</span>}
                   {!unlocked && <span className="pill">未解锁</span>}
                 </div>

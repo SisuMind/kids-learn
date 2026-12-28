@@ -118,7 +118,15 @@ export interface Profile extends PalProfile {
   badges: Record<string, string>;
 }
 
+export interface PlaybackPolicy {
+  strict: boolean;
+  bilibili: boolean;
+  youtube: boolean;
+  missing: 'notice' | 'quiz';
+}
+
 export interface AppState {
+  playback?: PlaybackPolicy;
   version: number;
   parentPinHash: string;
   profiles: Profile[];

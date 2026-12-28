@@ -118,7 +118,7 @@ export function courseProgress(profile: Profile, course: Collection): { complete
 }
 
 /** Deterministic daily recommendation. No randomness so refresh never changes today's tasks. */
-export function chooseDailyTasks(profile: Profile, catalog: Catalog, date: string): DailyTasks {
+export function chooseDailyTasks(profile: Profile, catalog: Catalog, date: string, playable: (video: VideoItem) => boolean = () => true): DailyTasks {
   const watchedToday = new Set(getDay(profile, date).watchedVideoIds);
 
   // completeWatch increments times at most once per local day. Reconstruct
@@ -152,6 +152,7 @@ export function chooseDailyTasks(profile: Profile, catalog: Catalog, date: strin
   }
   // Give less explored courses a turn, preserving catalog order for ties.
   for (const candidate of candidates.sort((a, b) => a.watched - b.watched)) {
+    if (!playable(byId.get(candidate.id)!)) continue;
     selected.add(candidate.id);
     if (selected.size === count) break;
   }
@@ -163,6 +164,7 @@ export function chooseDailyTasks(profile: Profile, catalog: Catalog, date: strin
     // Stable sort preserves catalog order for equal view counts.
     fallback.sort((a, b) => priorViews(a) - priorViews(b));
     for (const id of fallback) {
+      if (!playable(byId.get(id)!)) continue;
       selected.add(id);
       if (selected.size === count) break;
     }

@@ -79,11 +79,11 @@ function ProfileActions({ child }: { child: Profile }) {
 
 const sections = [
   ['profiles', '孩子档案'], ['week', '课程安排'], ['tasks', '学习任务'],
-  ['collections', '课程管理'], ['pet', '伙伴设置'], ['time', '时间管理'], ['backup', '安全备份'],
+  ['collections', '课程管理'], ['playback', '播放安全'], ['pet', '伙伴设置'], ['time', '时间管理'], ['backup', '安全备份'],
 ] as const;
 
 export function ParentCenter() {
-  const { state, profile, catalog, date, updateCatalog, addProfile, setActiveProfile, updateProfile, verifyPin, setPin, replaceState, resetAll } = useApp();
+  const { state, playback, setPlayback, profile, catalog, date, updateCatalog, addProfile, setActiveProfile, updateProfile, verifyPin, setPin, replaceState, resetAll } = useApp();
   const [unlocked, setUnlocked] = useState(false);
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState('');
@@ -358,6 +358,31 @@ export function ParentCenter() {
             <p className="small muted">仅在同一站点和浏览器共享档案编号、伙伴昵称、形象、装扮和阶段。请勿用真名作昵称。到 Finnish Learn 的「我的」选择伙伴，首次完成一个普通新组可得 2 颗伙伴星，受每日上限约束。</p>
           </section>
       )}
+      {tab === 'playback' && (
+        <section className="card page-stack">
+          <h2><Icon name="lock" /> 播放安全 · 全部孩子</h2>
+          <label className="check-inline"><input type="checkbox" checked={playback.strict}
+            onChange={e => setPlayback({ ...playback, strict: e.target.checked })} />
+            严格站内模式</label>
+          <p className="muted small">开启后仅播放本机或本站视频，不加载第三方播放器和封面。切换后自动保存，不会自动连播。</p>
+          <label className="check-inline"><input type="checkbox" disabled={playback.strict}
+            checked={!playback.strict && playback.bilibili}
+            onChange={e => setPlayback({ ...playback, bilibili: e.target.checked })} />
+            允许 B 站受限嵌入</label>
+          <p className="muted small">限制弹窗和顶层跳转，播放器内仍可能显示推荐或切换内容。</p>
+          <label className="check-inline"><input type="checkbox" disabled={playback.strict}
+            checked={!playback.strict && playback.youtube}
+            onChange={e => setPlayback({ ...playback, youtube: e.target.checked })} />
+            允许 YouTube 官方嵌入</label>
+          <p className="muted small">开启后可能出现登录要求、推荐和可离开本站的链接。需要完全避免外跳时，请使用严格站内模式。</p>
+          <label className="field">缺少允许播放的片源时
+            <select value={playback.missing} onChange={e => setPlayback({ ...playback, missing: e.target.value === 'quiz' ? 'quiz' : 'notice' })}>
+              <option value="notice">提示联系家长</option>
+              <option value="quiz">有小测时直接练习</option>
+            </select>
+          </label>
+        </section>
+      )}
       {tab === 'time' && (
           <section className="card">
             <h2>时间管理</h2>
@@ -402,7 +427,7 @@ export function ParentCenter() {
       {tab === 'collections' && (
         <section className="card">
           <h2><Icon name="book" /> 课程管理</h2>
-          <p className="muted small">课程默认顺序解锁；孩子端不显示任何源站链接。家长可在这里查看播放列表来源，或临时关闭顺序解锁。</p>
+          <p className="muted small">课程默认顺序解锁；第三方播放器权限请在「播放安全」中设置。家长可在这里查看播放列表来源，或临时关闭顺序解锁。</p>
           <div className="course-admin-list">
             {catalog.collections.map((c) => (
               <div key={c.id} className="course-admin-row">

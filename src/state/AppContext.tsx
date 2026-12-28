@@ -10,10 +10,13 @@ import {
   hashPin, STORAGE_KEY,
 } from '../lib/engine';
 import { removeProfile, loadState, saveState, PREVIOUS_KEY } from '../lib/storage';
-import type { AppState, Catalog, Profile } from '../types';
+import { defaultPlayback } from '../lib/playback';
+import type { PlaybackPolicy, AppState, Catalog, Profile } from '../types';
 
 interface AppContextValue {
   state: AppState;
+  playback: PlaybackPolicy;
+  setPlayback: (playback: PlaybackPolicy) => void;
   profile: Profile;
   catalog: Catalog;
   date: string;
@@ -150,6 +153,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
     return {
       state,
+      playback: state.playback ?? defaultPlayback,
+      setPlayback: playback => setState(prev => ({ ...prev, playback })),
       profile: active,
       catalog,
       date,

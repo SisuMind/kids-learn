@@ -1,3 +1,4 @@
+import { sourceFor } from './lib/playback';
 import { Panel } from './components/Panel';
 import { useEffect, useRef, useState } from 'react';
 import { AppProvider, useApp } from './state/AppContext';
@@ -29,7 +30,7 @@ const tabs: Array<{ id: Tab; label: string; icon: string }> = [
 ];
 
 function Shell() {
-  const { profile, catalog, date, updateProfile, state, setActiveProfile } = useApp();
+  const { profile, catalog, playback, date, updateProfile, state, setActiveProfile } = useApp();
   const dock = useRef<PalDock | null>(null);
   const [tab, setTab] = useState<Tab>('home');
   const [focus, setFocus] = useState<Focus>(null);
@@ -66,6 +67,10 @@ function Shell() {
 
   function openVideo(video: VideoItem) {
     if (!isUnlocked(profile, catalog, video)) return;
+    if (!sourceFor(video, playback) && playback.missing === 'quiz' && video.quiz.length) {
+      openQuiz(video);
+      return;
+    }
     setFocus({ kind: 'video', videoId: video.id });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
