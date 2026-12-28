@@ -272,3 +272,7 @@ body:has(.panel[open]) { overflow:hidden }
 .video-tools { display:flex; align-items:center; gap:10px; flex-wrap:wrap; color:var(--muted); font-weight:600 }
 .video-tools .ghost { margin-left:auto }
 .resume-note { position:absolute; top:12px; left:12px; background:#101934c9; color:white; padding:4px 10px; border-radius:12px; pointer-events:none }
+
+.bili-help { display:flex; align-items:center; flex-wrap:wrap; gap:10px; font-size:14px; color:var(--muted) }
+.bili-help span { flex:1 1 200px }
+.bili-help button { min-height:44px }

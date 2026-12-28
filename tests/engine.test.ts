@@ -268,6 +268,14 @@ describe('绿色大森林', () => {
       const params = new URL(parsed.value.embedUrl).searchParams;
       expect(params.get('p')).toBe(String(page));
       expect(params.get('autoplay')).toBe('0');
+      expect(params.get('muted')).toBe('0');
+      expect(params.get('poster')).toBe('1');
+      const retry = new URL(bilibiliEmbedUrl(video.videoId, page, true));
+      expect(retry.origin).toBe('https://player.bilibili.com');
+      expect(retry.searchParams.get('p')).toBe(String(page));
+      expect(retry.searchParams.get('autoplay')).toBe('1');
+      expect(retry.searchParams.get('muted')).toBe('1');
+      expect(retry.searchParams.get('poster')).toBe('0');
       expect(params.has('page')).toBe(false);
       expect(isUnlocked(child, defaultCatalog, video)).toBe(true);
       const next = nextEpisode(defaultCatalog, video);

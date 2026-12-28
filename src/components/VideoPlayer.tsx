@@ -99,6 +99,8 @@ export function VideoPlayer(props: VideoPlayerProps) {
 }
 
 function Player({ video, watched, hasQuiz, quizDone, previousEpisode, onPrevious, nextEpisode, onBack, onWatched, onQuiz, onNext, source }: VideoPlayerProps & { source: string }) {
+  const [retryMuted, setRetryMuted] = useState(false);
+  const [frameReady, setFrameReady] = useState(false);
   const [replay, setReplay] = useState(0);
   const native = video.provider === 'mp4';
   const [seconds, setSeconds] = useState(0);
@@ -119,7 +121,8 @@ function Player({ video, watched, hasQuiz, quizDone, previousEpisode, onPrevious
   const left = limit - (profile.days[date]?.playerSeconds ?? 0);
   const expired = limit > 0 && left <= 0;
   const threshold = watchThreshold(fallback ? undefined : duration);
-  const counting = !native && visible && !expired && !error && !ended && !watched && (playing || fallback) && seconds < threshold;
+  const waitingForFrame = fallback && !frameReady;
+  const counting = !waitingForFrame && !native && visible && !expired && !error && !ended && !watched && (playing || fallback) && seconds < threshold;
 
   useEffect(() => {
     function change() { setVisible(!document.hidden); }
@@ -137,7 +140,7 @@ function Player({ video, watched, hasQuiz, quizDone, previousEpisode, onPrevious
   const saveTime = useRef(recordTime);
   saveTime.current = recordTime;
   useEffect(() => {
-    if (!limit || expired || error || ended || !visible) return;
+    if (waitingForFrame || !limit || expired || error || ended || !visible) return;
     let start = performance.now();
     function flush() {
       const elapsed = Math.floor((performance.now() - start) / 1000);
@@ -150,7 +153,7 @@ function Player({ video, watched, hasQuiz, quizDone, previousEpisode, onPrevious
       window.clearInterval(timer);
       flush();
     };
-  }, [profile.id, date, limit, left, expired, error, ended, visible]);
+  }, [profile.id, date, limit, left, expired, error, ended, visible, waitingForFrame]);
 
   // Release the official player before showing the in-app completion or error state.
   useEffect(() => {
@@ -210,9 +213,11 @@ function Player({ video, watched, hasQuiz, quizDone, previousEpisode, onPrevious
   const isYouTube = video.provider === 'youtube';
   const embedSrc = isYouTube
     ? `https://www.youtube-nocookie.com/embed/${encodeURIComponent(video.videoId)}?rel=0&start=${resume}&playsinline=1&cc_load_policy=1&iv_load_policy=3&enablejsapi=1&origin=${encodeURIComponent(window.location.origin)}`
-    : bilibiliEmbedUrl(video.videoId, video.bilibiliPage);
+    : bilibiliEmbedUrl(video.videoId, video.bilibiliPage, retryMuted);
   const canConfirm = watched || (native ? !!duration && seconds >= duration * 0.8 : ended || seconds >= threshold);
-  function restart() {
+  function restart(muted = false) {
+    setRetryMuted(muted);
+    setFrameReady(false);
     setReplay(n => n + 1);
     setPlaying(false);
     setError('');
@@ -246,8 +251,11 @@ function Player({ video, watched, hasQuiz, quizDone, previousEpisode, onPrevious
               src={embedSrc}
               title={video.title}
               sandbox={isYouTube ? undefined : 'allow-scripts allow-same-origin'}
-              allow="encrypted-media; fullscreen"
-              referrerPolicy={isYouTube ? 'strict-origin-when-cross-origin' : 'no-referrer'}
+              onLoad={() => setFrameReady(true)}
+              // On iPhone the official embed redirects to www.bilibili.com/blackboard/.
+              allow={isYouTube ? 'encrypted-media; fullscreen' :
+                "autoplay 'src' https://www.bilibili.com; encrypted-media 'src' https://www.bilibili.com; fullscreen 'src' https://www.bilibili.com"}
+              referrerPolicy="strict-origin-when-cross-origin"
               allowFullScreen
             />
           )}
@@ -260,9 +268,19 @@ function Player({ video, watched, hasQuiz, quizDone, previousEpisode, onPrevious
           )}
         </div>
 
+        {fallback && !ended && !expired && (
+          <div className="bili-help">
+            <span role="status">{!frameReady ? '正在载入视频…' : retryMuted
+              ? '请点画面中的播放键。如没有声音，请点喇叭。'
+              : '请点画面中的播放键。黑屏时可以换一种方式加载。'}</span>
+            <button type="button" className="btn outline" onClick={() => restart(!retryMuted)}>
+              {retryMuted ? '切回普通点播' : '黑屏？兼容重试'}
+            </button>
+          </div>
+        )}
         <div className="video-tools">
           {previousEpisode && <button className="btn outline" onClick={onPrevious}>上一集</button>}
-          {!expired && <button className="btn outline" onClick={restart}>{error ? '重试' : '从头播放'}</button>}
+          {!expired && <button className="btn outline" onClick={() => restart()}>{error ? '重试' : '从头播放'}</button>}
           {native && !!duration && !error && <span>已看 {clockText(seconds)} / {clockText(duration)} · {Math.floor(seconds * 100 / duration)}%</span>}
           <button className="btn ghost" onClick={onBack}>返回课程</button>
         </div>

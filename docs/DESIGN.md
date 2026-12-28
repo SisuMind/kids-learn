@@ -42,7 +42,7 @@
 
 - **课程顺序解锁**：每门课是一个有序剧集列表（`Collection.sequential = true`）。孩子只能看「已完成集 + 第一个未完成集」，其余显示为未解锁；看完当前集后播放器给出「下一集」。
 - **不提供源站入口**：孩子端不主动提供平台跳转按钮，也不传 `list=`（避免播放列表面板跳集）。
-- B 站按官方 p 分集，关闭自动播放、弹幕。iframe 沙箱仅放行脚本和来源权限，不授权弹窗及顶层导航。站内不能控制其框内推荐。YouTube 官方嵌入保留自身链接，使用 ENDED、onError、就绪超时卸载播放器。不可通过登录提示推断播放完成。
+- B 站按官方 p 分集，默认显示封面、点按有声播放，关闭弹幕。iPhone 会转到 www.bilibili.com 的移动播放器，媒体权限覆盖两个官方来源。主动兼容重试时重建同集 iframe，请求静音启动并跳过封面，移动播放器可能忽略这些参数，仍需手动点播。iframe load 前不计时，load 只说明文档加载事件已触发。iframe 沙箱仅放行脚本和来源权限，不授权弹窗及顶层导航。站内不能控制其框内推荐。YouTube 官方嵌入保留自身链接，使用 ENDED、onError、就绪超时卸载播放器。不可通过登录提示推断播放完成。
 
 
 ### 1.5 设计原则
@@ -68,7 +68,7 @@ GitHub Pages 仅提供静态托管，没有服务端、数据库或鉴权，因�
 
 - **免费 GitHub Pages 必须从公开仓库发布**，即使付费私有仓库，站点静态产物本身也可下载。因此「私密视频」不能打包进站点，只能在家长中心本机导入；`.gitignore` 已拦截 `catalog.json`、`private-catalog*.json`、`kids-learn-backup-*.json`、`data/private/`。
 - **嵌入失败是常态风险**：UP 主关闭嵌入、年龄限制、地区限制、网络不通都可能导致空白播放器。v0.3.0 起孩子端**不再提供源站外链**，改为提示「告诉家长换一集」；家长可在「家长中心 → 课程管理」打开播放列表。
-- **YouTube error 153**：官方要求嵌入方提供 HTTP Referer，iframe 必须使用 `referrerPolicy="strict-origin-when-cross-origin"`（不可设 `no-referrer`）。B 站播放器使用 `referrerPolicy="no-referrer"` 且默认 `danmaku=0`。
+- **YouTube error 153**：官方要求嵌入方提供 HTTP Referer，iframe 必须使用 `referrerPolicy="strict-origin-when-cross-origin"`（不可设 `no-referrer`）。B 站播放器使用 `strict-origin-when-cross-origin`，跨站仅发送来源站点 且默认 `danmaku=0`。
 - **儿童平台合规**：面向儿童的 YouTube 嵌入需按 YouTube API 服务条款与开发者政策自行标识 Made for Kids；使用 nocookie 不等于免除全部合规义务。
 
 ---
@@ -350,6 +350,7 @@ npm run preview -- --port 4173 --host 127.0.0.1
 | 播放 P0 | 2026-12-28 | B 站分集和沙箱，YouTube 错误与超时处理 | — |
 | 播放 P1 | 2026-12-28 | 家庭播放权限、严格站内模式、缺片处理和任务过滤 | — |
 | 播放 P2 | 2026-12-28 | 本机视频库、文件夹导入、逐集匹配与批量移除 | — |
+| 移动播放 | 2026-12-29 | B 站有声点播、静音重试与移动端重定向权限 | — |
 | 播放 P3 | 2026-12-28 | 统一播放器、按孩子与片源记录续播位置、去重统计已看区间 | — |
 | 动物伙伴 | 2026-12-28 | 考拉、驯鹿、猫头鹰替换三种植物，沿用存档与装扮权益 | — |
 | P2 | 2026-12-28 | 按天编辑任务和时段、休息日、动态推荐及旧课表兼容 | — |
