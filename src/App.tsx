@@ -1,13 +1,15 @@
 import { Panel } from './components/Panel';
 import { useEffect, useRef, useState } from 'react';
 import { AppProvider, useApp } from './state/AppContext';
-import { availableStars, completeWatch, isUnlocked, nextEpisode, settleQuiz } from './lib/engine';
+import { availableStars, completeWatch, isUnlocked, nextEpisode, settleQuiz, streakInfo } from './lib/engine';
 import type { QuizResult, VideoItem } from './types';
 import { Icon } from './components/Icons';
 import { KidHome } from './components/KidHome';
 import { VideoLibrary } from './components/VideoLibrary';
 import { VideoPlayer } from './components/VideoPlayer';
 import { QuizView } from './components/QuizView';
+import { companion } from './lib/companion';
+import { lumiPreview, type PalDock } from './lib/pals';
 import { Companion } from './components/Companion';
 import { PetView } from './components/PetView';
 import { GrowthView } from './components/GrowthView';
@@ -28,6 +30,7 @@ const tabs: Array<{ id: Tab; label: string; icon: string }> = [
 
 function Shell() {
   const { profile, catalog, date, updateProfile, state, setActiveProfile } = useApp();
+  const dock = useRef<PalDock | null>(null);
   const [tab, setTab] = useState<Tab>('home');
   const [focus, setFocus] = useState<Focus>(null);
   const [toast, setToast] = useState('');
@@ -82,6 +85,12 @@ function Shell() {
     const outcome = settleQuiz(profile, video, answers, date);
     if (outcome) {
       updateProfile(() => outcome.profile);
+      // Only acknowledge a real change. Retrying a completed quiz at the
+      // same score must never look like a second wallet credit.
+      const extended = !profile.studyDays.includes(date) &&
+        streakInfo(outcome.profile.studyDays, date).current > 1;
+      if (extended) dock.current?.feedback('streak');
+      else dock.current?.feedback(outcome.result.awardedStars > 0 ? 'stars' : 'complete');
       return outcome.result;
     }
     return { score: 0, correct: 0, total: 0, awardedStars: 0 };
@@ -169,6 +178,7 @@ function Shell() {
             video={focusVideo}
             onBack={() => navigate('home')}
             onGoPet={() => navigate('pet')}
+            onCorrect={() => dock.current?.feedback('correct')}
             onFinish={(answers) => handleQuizFinish(focusVideo, answers)}
           />
         ) : tab === 'home' ? (
@@ -185,8 +195,8 @@ function Shell() {
       </main>
 
       {growth && <Panel title="我的成长" wide close={() => setGrowth(false)}><GrowthView /></Panel>}
-      {!growth && !focus && !profileMenu && !profile.hidePal && !profile.blockPalDock && (tab === 'library' || tab === 'week' || tab === 'home') &&
-        <Companion view={tab} onHome={() => navigate('pet')} />}
+      {!growth && (!focus || (focus.kind === 'quiz' && lumiPreview(companion(profile)))) && !profileMenu && !profile.hidePal && !profile.blockPalDock && (tab === 'library' || tab === 'week' || tab === 'home') &&
+        <Companion controller={dock} view={focus ? 'quiz' : tab} onHome={() => navigate('pet')} />}
       {toast && <div className="toast" role="status"><Icon name="star" /> {toast}</div>}
     </div>
   );

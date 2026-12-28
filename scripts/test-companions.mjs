@@ -164,7 +164,25 @@ try {
   await wait("!!document.querySelector('.pal-dock')")
   await sleep(360)
   await drag(await center('.pal-dock'),{x:3,y:390})
-  assert.equal(await evaluate("document.querySelector('.pal-dock').dataset.edge"),'left')
+  // A tucked companion shows only its live face. Check the real touch
+  // target, both directions and the static reduced-motion alternative.
+  for (const edge of ['left','right']) {
+    if (edge==='right') await drag(await center('.pal-dock'),{x:387,y:390})
+    assert.equal(await evaluate("document.querySelector('.pal-dock').dataset.edge"),edge)
+    assert.ok(await evaluate(`(()=>{
+      const el=document.querySelector('.pal-dock .pal-figure[peek]')
+      const root=el.shadowRoot
+      return el.parentElement.offsetWidth>=44 && document.documentElement.scrollWidth<=innerWidth &&
+        getComputedStyle(root.querySelector('.fur > g')).display==='none' &&
+        getComputedStyle(root.querySelector('.head')).display!=='none'
+    })()`),'head-only pose on '+edge)
+    await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]})
+    assert.equal(await evaluate("getComputedStyle(document.querySelector('.pal-dock .pal-figure')).animationName"),'none')
+    await send('Emulation.setEmulatedMedia',{features:[]})
+    const point=await center('.pal-dock')
+    await drag(point,point)
+    assert.equal(await evaluate("document.querySelector('.pal-dock .pal-figure').hasAttribute('peek')"),false)
+  }
   assert.equal(await evaluate("!!document.querySelector('.pal-sheet[open]')"),false)
   await click('.pal-dock')
   await wait("!!document.querySelector('.pal-sheet[open] .pal-sound:disabled')")
@@ -192,7 +210,10 @@ try {
   await click('.pal-home-action')
   await wait("!!document.querySelector('.forest-actor .pal-figure')")
   await click('.forest-actor')
-  await click('.tabbar button:nth-child(5)')
+  // Parent Center moved from the bottom navigation into the profile menu.
+  await click('.profile-chip')
+  await wait("document.querySelector('.profile-menu button:last-child')?.textContent.includes('家长中心')")
+  await click('.profile-menu button:last-child')
   assert.equal(await evaluate("!!document.querySelector('.pal-dock')"),false)
   await click('.profile-chip')
   await click('.profile-menu button:nth-child(2)')

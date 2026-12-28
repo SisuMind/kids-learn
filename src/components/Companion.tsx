@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from 'react';
 import { flushSync } from 'react-dom';
 import { useApp } from '../state/AppContext';
-import { createPalDock } from '../lib/pals';
+import { createPalDock, type PalDock } from '../lib/pals';
 import { applyCare, companion } from '../lib/companion';
 import field from '../assets/field.svg';
 import garden from '../assets/garden.svg';
@@ -12,12 +12,13 @@ const scenes = {meadow: field, garden, cabin, lights};
 
 interface Props {
   view: string;
+  controller?: {current: PalDock | null};
   onHome?: () => void;
 }
 
 // Only the active child has a controller. In the forest the same preferences
 // remain reachable even after the floating control has been turned off.
-export function Companion({view,onHome}:Props) {
+export function Companion({view,onHome,controller}:Props) {
   const {profile,updateProfile,date} = useApp();
   const latest = useRef({profile,updateProfile,date,onHome});
   const settings = useRef<HTMLDivElement>(null);
@@ -52,14 +53,16 @@ export function Companion({view,onHome}:Props) {
         };
       },
     });
-    dock.sync({view,lang:'zh',hidden:view==='pet',refresh:()=>dock.refresh(),
+    if (controller) controller.current = dock;
+    dock.sync({view,practice:view==='quiz',lang:'zh',hidden:view==='pet',refresh:()=>dock.refresh(),
       manage:()=>latest.current.onHome?.()});
     const host = settings.current;
     if (host) dock.settings(host);
     return () => {
+      if (controller?.current === dock) controller.current = null;
       dock.destroy();
       host?.replaceChildren();
     };
-  }, [profile.id,profile.pet.species,profile.home,profile.mutePal,view,date]);
+  }, [profile.id,profile.pet.species,profile.home,profile.mutePal,view,date,controller]);
   return view==='pet' ? <div ref={settings} className="kids-companion" /> : null;
 }

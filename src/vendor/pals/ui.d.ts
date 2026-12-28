@@ -1,4 +1,5 @@
 import type { Summary, PalProfile, Accessory } from './index';
+export declare function lumiPreview(pal?: Summary): boolean;
 export interface ActorHost {
     base: string;
     current(): Summary | undefined;
@@ -52,7 +53,8 @@ export interface PalDock {
     close(): void;
     refresh(): void;
     settings(parent: HTMLElement): void;
-    celebrate(): void;
+    celebrate(feedback?: 'stars' | 'streak' | 'complete'): void;
+    feedback(kind: 'correct' | 'stars' | 'streak' | 'complete'): void;
     place(): void;
     greet(): void;
     destroy(): void;

@@ -4,6 +4,7 @@ import { Icon } from './Icons';
 
 interface QuizViewProps {
   video: VideoItem;
+  onCorrect?: () => void;
   onFinish: (answers: number[]) => QuizResult;
   onBack: () => void;
   onGoPet: () => void;
@@ -18,7 +19,7 @@ function readAloud(text: string) {
   window.speechSynthesis.speak(u);
 }
 
-export function QuizView({ video, onFinish, onBack, onGoPet }: QuizViewProps) {
+export function QuizView({ video, onCorrect, onFinish, onBack, onGoPet }: QuizViewProps) {
   const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState<number[]>([]);
   const [chosen, setChosen] = useState<number | null>(null);
@@ -108,7 +109,10 @@ export function QuizView({ video, onFinish, onBack, onGoPet }: QuizViewProps) {
                 type="button"
                 className={cls}
                 disabled={chosen !== null}
-                onClick={() => setChosen(i)}
+                onClick={() => {
+                  setChosen(i);
+                  if (isAnswer) onCorrect?.();
+                }}
               >
                 <span className="opt-letter">{String.fromCharCode(65 + i)}</span>
                 <span>{opt}</span>
