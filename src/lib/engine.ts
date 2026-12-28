@@ -89,7 +89,7 @@ export function courseOf(catalog: Catalog, video: VideoItem): Collection | undef
 }
 
 export function isCompleted(profile: Profile, videoId: string): boolean {
-  return Boolean(profile.videos[videoId]);
+  return (profile.videos[videoId]?.times ?? 0) > 0;
 }
 
 /**
@@ -186,8 +186,7 @@ export function completeWatch(profile: Profile, video: VideoItem, date: string):
   if (day.watchedVideoIds.includes(video.id)) {
     return { profile, awardedStars: 0, alreadyDone: true };
   }
-  const remaining = Math.max(0, profile.settings.dailyStarCap - day.starsEarned);
-  const awardedStars = Math.min(1, remaining);
+  const awardedStars = 0;
   const nextDay: DailyRecord = {
     ...day,
     watchedVideoIds: [...day.watchedVideoIds, video.id],
@@ -215,8 +214,9 @@ export function completeWatch(profile: Profile, video: VideoItem, date: string):
 }
 
 export function quizBonus(score: number): number {
-  if (score === 100) return 2;
-  if (score >= 67) return 1;
+  if (score === 100) return 3;
+  if (score >= 67) return 2;
+  if (score > 0) return 1;
   return 0;
 }
 
@@ -242,7 +242,10 @@ export function settleQuiz(
   const improved = score > prevBest;
   const rawAward = improved ? Math.max(0, bonus - prevBonus) : 0;
   const day = getDay(profile, date);
-  const awardedStars = Math.min(rawAward, Math.max(0, profile.settings.dailyStarCap - day.starsEarned));
+  const review = !day.reviewReward && profile.wrongQueue.some(w =>
+    w.videoId === video.id && w.dueDate <= date &&
+    video.quiz.some(q => q.id === w.questionId) && !wrongIds.includes(w.questionId));
+  const awardedStars = Math.min(rawAward + Number(review), Math.max(0, profile.settings.dailyStarCap - day.starsEarned));
 
   // Clear resolved wrong items, bump misses for still-wrong questions.
   const activeWrong = profile.wrongQueue
@@ -260,6 +263,7 @@ export function settleQuiz(
 
   const nextDay: DailyRecord = {
     ...day,
+    reviewReward: day.reviewReward || review,
     quizVideoIds: Array.from(new Set([...day.quizVideoIds, video.id])),
     starsEarned: day.starsEarned + awardedStars,
   };
@@ -274,7 +278,7 @@ export function settleQuiz(
           lastDate: date,
           bestScore: improved ? score : prevBest,
           scoreStars: improved ? Math.max(prevBonus, bonus) : prevBonus,
-          times: prev?.times ?? 1,
+          times: prev?.times ?? 0,
         },
       },
       wrongQueue: activeWrong,
@@ -311,7 +315,7 @@ export interface BadgeDef {
 }
 
 export function evaluateBadges(profile: Profile, catalog: Catalog, date: string): BadgeDef[] {
-  const uniqueWatched = Object.keys(profile.videos);
+  const uniqueWatched = Object.keys(profile.videos).filter(id => isCompleted(profile,id));
   const cats = new Set(
     uniqueWatched.map((id) => catalog.videos.find((v) => v.id === id)?.categoryId).filter(Boolean),
   );
@@ -359,7 +363,7 @@ export function growthStats(profile: Profile, catalog: Catalog, date: string): G
     .filter((s) => s >= 0);
   const categories: CategoryStat[] = catalog.categories.map((cat) => {
     const vids = catalog.videos.filter((v) => v.categoryId === cat.id);
-    const watched = vids.filter((v) => Boolean(profile.videos[v.id])).length;
+    const watched = vids.filter((v) => isCompleted(profile,v.id)).length;
     const scores = vids
       .filter((v) => v.quiz.length > 0 && (profile.videos[v.id]?.bestScore ?? -1) >= 0)
       .map((v) => profile.videos[v.id]?.bestScore ?? 0);
@@ -376,7 +380,7 @@ export function growthStats(profile: Profile, catalog: Catalog, date: string): G
     totalStars: totalStarsEarned(profile),
     spentStars: spentStars(profile),
     availableStars: availableStars(profile),
-    watchedUnique: Object.keys(profile.videos).length,
+    watchedUnique: Object.keys(profile.videos).filter(id => isCompleted(profile,id)).length,
     quizDone: Object.values(profile.days).reduce((sum, d) => sum + d.quizVideoIds.length, 0),
     avgScore: quizScores.length
       ? Math.round(quizScores.reduce((a, b) => a + b, 0) / quizScores.length)

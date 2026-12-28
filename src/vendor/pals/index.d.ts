@@ -19,6 +19,8 @@ export interface PetState {
     food: number;
     mood: number;
     careCount: number;
+    bond?: number;
+    lastPlayDate?: string;
     lastDecayDate: string;
     bornDate: string;
 }
@@ -91,6 +93,14 @@ export declare function publishPals(state: {
     profiles: PalProfile[];
 }): void;
 export declare function clearPals(): void;
+export declare const bondOf: (pet: PetState) => number;
+export declare function spendTime<T extends PalProfile>(profile: T, date: string): T;
+export declare function wallet(profile: PalProfile, date: string): {
+    available: number;
+    earned: number;
+    spent: number;
+    cap: number;
+};
 export declare function carePreview(p: PalProfile, item: ShopItem, date: string): {
     pet: PetState;
     free: boolean;

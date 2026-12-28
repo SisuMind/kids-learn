@@ -313,7 +313,7 @@ export function ParentCenter() {
                 >{[6, 9, 12, 18, 24].map((n) => <option key={n} value={n}>{n} 颗</option>)}</select>
               </label>
             </div>
-            <p className="muted small">同一视频每天只计一次星；小测按首次正确率补差，复习不加星。任务按目录顺序推荐未看过的视频。</p>
+            <p className="muted small">观看只记进度。小测按成绩提高补差，每组最多 3 星。每天首次订正到期错题另得 1 星，均受每日上限约束。</p>
           </section>
         </>
       )}

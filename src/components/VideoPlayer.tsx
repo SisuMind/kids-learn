@@ -65,7 +65,6 @@ export function VideoPlayer({ video, watched, hasQuiz, quizDone, nextEpisode, on
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
   const { profile, date, recordTime } = useApp();
-  const capped = (profile.days[date]?.starsEarned ?? 0) >= profile.settings.dailyStarCap;
   const [duration, setDuration] = useState(video.durationSec);
   const [playing, setPlaying] = useState(false);
   const [fallback, setFallback] = useState(video.provider === 'bilibili');
@@ -189,7 +188,7 @@ export function VideoPlayer({ video, watched, hasQuiz, quizDone, nextEpisode, on
             <div className="player-takeover">
               <Icon name="checkCircle" size={34} />
               <b>这一集看完啦！</b>
-              <span className="muted">继续下一集，或者先领星星</span>
+              <span className="muted">记录进度，或去做小测</span>
             </div>
           )}
         </div>
@@ -197,6 +196,7 @@ export function VideoPlayer({ video, watched, hasQuiz, quizDone, nextEpisode, on
         <div className="complete-card">
           {limit > 0 && <span className="pill">今日播放器剩余约 {Math.max(0, Math.ceil(left / 60))} 分钟</span>}
           {fallback && !expired && !watched && <p className="muted small">无法读取播放进度，请看完后自己确认。</p>}
+          {!watched && hasQuiz && <button className="btn outline" onClick={onQuiz}>直接做小测</button>}
           {watched ? (
             <>
               <div className="complete-head"><Icon name="checkCircle" size={24} /> 今天已经看过啦</div>
@@ -217,10 +217,9 @@ export function VideoPlayer({ video, watched, hasQuiz, quizDone, nextEpisode, on
             <button className="btn outline" onClick={onBack}>返回</button>
           ) : (
             <>
-              <p className="complete-head">{capped ? '今天的星星已领满，仍可记录进度' : '看完之后，点一下「我看完了」领取 1 颗星'}</p>
-              <p className="muted small">看完会自动提示下一集；同一视频每天只计一次星星</p>
+              <p className="complete-head">看完后，点一下「我看完了」记录进度</p>
               <button type="button" className="btn primary big" disabled={!canConfirm} onClick={onWatched}>
-                <Icon name="check" /> {canConfirm ? (capped ? '我看完了' : '我看完了 · 领 1 星') : !playing && !fallback ? '请先播放视频' : `再看一会儿（${threshold - seconds} 秒）`}
+                <Icon name="check" /> {canConfirm ? '我看完了' : !playing && !fallback ? '请先播放视频' : `再看一会儿（${threshold - seconds} 秒）`}
               </button>
             </>
           )}

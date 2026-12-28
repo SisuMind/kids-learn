@@ -38,7 +38,7 @@ export function KidHome({ onOpenVideo, onOpenQuiz, onGoPet, onGoGrowth }: KidHom
           <button className="streak" onClick={onGoGrowth}><span aria-hidden="true">🔥</span>
             {streak.current ? `连续学习 ${streak.current} 天` : '今天也来学习吧'}</button>
           <h1>{finished ? '今天完成啦！' : `你好，${profile.name}！`}</h1>
-          <p>{finished ? `去极光森林看看${pet.name}吧！` : '一起看视频、做小测，收集星星吧！'}</p>
+          <p>{finished ? `去极光森林看看${pet.name}吧！` : '做小测攒星星，也可以先看视频！'}</p>
           <div className="journey">
             <div><b>今日进度</b><strong>{done} / {total}</strong></div>
             <progress value={done} max={total || 1} aria-label="今日任务完成进度" />
@@ -82,8 +82,8 @@ export function KidHome({ onOpenVideo, onOpenQuiz, onGoPet, onGoGrowth }: KidHom
                 <button className={`btn ${complete ? 'outline' : 'primary'}`} onClick={() => ready ? onOpenQuiz(v) : onOpenVideo(v)}>
                   <Icon name={ready ? 'star' : 'play'} size={18}/>{ready ? '做小测' : complete ? '再看一次' : '看视频'}
                 </button>
-                {watched && (ready || v.quiz.length > 0) && <button className="again" onClick={() => ready ? onOpenVideo(v) : onOpenQuiz(v)}>
-                  {ready ? '再看一次' : answered ? '再练习' : '选做小测'}
+                {v.quiz.length > 0 && <button className="again" onClick={() => ready ? onOpenVideo(v) : onOpenQuiz(v)}>
+                  {ready ? '再看一次' : answered ? '再练习' : '直接做小测'}
                 </button>}
               </div>
             </div>

@@ -40,7 +40,9 @@ function normalizeProfile(p: Profile): Profile {
 }
 
 function validPet(pet: PetState) {
-  return typeof pet?.name === 'string' && typeof pet.lastDecayDate === 'string' &&
+  return (pet.bond === undefined || (amount(pet.bond) && pet.bond <= 100)) &&
+    (pet.lastPlayDate === undefined || (typeof pet.lastPlayDate === 'string' && /^\d{4}-\d\d-\d\d$/.test(pet.lastPlayDate))) &&
+    typeof pet?.name === 'string' && typeof pet.lastDecayDate === 'string' &&
     (pet.species === undefined || species.includes(pet.species)) &&
     (pet.coat === undefined || coatIds.includes(pet.coat)) &&
     [pet.food,pet.water,pet.mood,pet.careCount].every(amount);
@@ -56,7 +58,7 @@ function validProfile(p: Profile) {
     (p.sharePal === undefined || typeof p.sharePal === 'boolean') &&
     (p.finnishGroups === undefined || strings(p.finnishGroups)) &&
     Object.values(p.settings).every(amount) && strings(p.studyDays) && record(p.badges) &&
-    record(p.days) && Object.values(p.days).every(d => amount(d.starsEarned) &&
+    record(p.days) && Object.values(p.days).every(d => (d.reviewReward === undefined || typeof d.reviewReward === 'boolean') && amount(d.starsEarned) &&
       strings(d.watchedVideoIds) && strings(d.quizVideoIds) && amount(d.playerSeconds ?? 0)) &&
     record(p.videos) && Object.values(p.videos).every(v => amount(v.times) && Number.isFinite(v.bestScore)) &&
     Array.isArray(p.purchases) && p.purchases.every(x => amount(x.price)) &&

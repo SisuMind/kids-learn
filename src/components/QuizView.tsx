@@ -35,7 +35,7 @@ export function QuizView({ video, onFinish, onBack, onGoPet }: QuizViewProps) {
         </div>
         <div className="result-card">
           <div className="result-stars" aria-label={`获得 ${result.awardedStars} 颗星`}>
-            {[0, 1].map((i) => (
+            {Array.from({length: Math.max(3, result.awardedStars)}, (_, i) => i).map((i) => (
               <Icon key={i} name="star" size={42} className={i < result.awardedStars ? 'star-on' : 'star-off'} />
             ))}
           </div>

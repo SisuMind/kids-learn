@@ -56,8 +56,7 @@ function Shell() {
   function handleWatch(video: VideoItem) {
     const outcome = completeWatch(profile, video, date);
     updateProfile(() => outcome.profile);
-    setToast(outcome.awardedStars > 0 ? `得到 ${outcome.awardedStars} 颗星！`
-      : outcome.alreadyDone ? '今天已经领过这颗星啦' : '已记录观看，今天的星星已领满啦');
+    setToast(outcome.alreadyDone ? '今天已经记录过啦' : '已记录观看进度');
   }
 
   function handleQuizFinish(video: VideoItem, answers: number[]): QuizResult {
@@ -149,7 +148,7 @@ function Shell() {
         ) : tab === 'home' ? (
           <KidHome onOpenVideo={openVideo} onOpenQuiz={openQuiz} onGoPet={() => navigate('pet')} onGoGrowth={() => navigate('growth')} />
         ) : tab === 'library' ? (
-          <VideoLibrary onOpenVideo={openVideo} />
+          <VideoLibrary onOpenVideo={openVideo} onOpenQuiz={openQuiz} />
         ) : tab === 'pet' ? (
           <PetView />
         ) : tab === 'growth' ? (

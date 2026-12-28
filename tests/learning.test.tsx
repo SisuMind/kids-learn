@@ -74,6 +74,7 @@ describe('learning screens', () => {
     mockStorage(JSON.stringify(state));
     const home = renderToStaticMarkup(<App/>);
     expect(home).toContain('今日任务');
+    expect(home).toContain('直接做小测');
     expect(home).toContain('3 道练习题');
     expect(home).not.toContain('存档异常');
     const profile = state.profiles[0]!;

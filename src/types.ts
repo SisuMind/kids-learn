@@ -71,6 +71,7 @@ export interface DailyRecord {
   quizVideoIds: string[];
   starsEarned: number;
   playerSeconds?: number;
+  reviewReward?: boolean;
 }
 
 export interface VideoProgress {

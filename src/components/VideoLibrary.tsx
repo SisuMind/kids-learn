@@ -5,13 +5,15 @@ import { courseProgress, isCompleted, isUnlocked } from '../lib/engine';
 import { Icon } from './Icons';
 
 interface VideoLibraryProps {
+  onOpenQuiz?: (video: VideoItem) => void;
   onOpenVideo: (video: VideoItem) => void;
 }
 
 const PAGE_SIZE = 24;
 
-export function VideoLibrary({ onOpenVideo }: VideoLibraryProps) {
+export function VideoLibrary({ onOpenVideo, onOpenQuiz }: VideoLibraryProps) {
   const { catalog, profile } = useApp();
+  const [practice, setPractice] = useState(false);
   const [categoryId, setCategoryId] = useState<string>('all');
   const byId = useMemo(() => new Map(catalog.videos.map(v => [v.id, v])), [catalog.videos]);
   const courses = useMemo(() => {
@@ -66,8 +68,21 @@ export function VideoLibrary({ onOpenVideo }: VideoLibraryProps) {
           {course && <span className="pill">{courseProgress(profile, course).completed} / {course.videoIds.length}</span>}
         </div>
         {course?.description && <p className="muted small">{course.description}</p>}
+        {onOpenQuiz && <div className="row gap wrap" role="group" aria-label="学习方式">
+          <button className={practice ? 'chip' : 'chip active'} aria-pressed={!practice} onClick={() => setPractice(false)}>看视频</button>
+          <button className={practice ? 'chip active' : 'chip'} aria-pressed={practice} onClick={() => setPractice(true)}>独立小测</button>
+        </div>}
+        {practice && <p className="small muted">可以直接答题，视频进度保持不变。提高成绩可补领星星，每组最多 3 颗。</p>}
         <div className="video-grid">
           {episodes.slice(0, visibleCount).map((v) => {
+            if (practice && onOpenQuiz) return (
+              <button key={v.id} className="video-card" disabled={!v.quiz.length} onClick={() => onOpenQuiz(v)}>
+                <span className="pill">{v.quiz.length ? v.quiz.length + ' 道练习题' : '暂无小测'}</span>
+                <h3>{v.title}</h3>
+                {v.quiz.length > 0 && <span>{(profile.videos[v.id]?.bestScore ?? -1) >= 0 ?
+                  '最高 ' + profile.videos[v.id]!.bestScore + ' 分 · 再练习' : '开始答题'}</span>}
+              </button>
+            );
             const done = isCompleted(profile, v.id);
             const unlocked = isUnlocked(profile, catalog, v);
             return (

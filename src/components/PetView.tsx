@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useApp } from '../state/AppContext';
 import { availableStars, feedPet, wearCoat } from '../lib/engine';
-import { carePreview, homes, homeIds, ownsHome, useHome, coatIds, coats, garden, isPlant, ownsCoat, pals, selectPal, species, stageLabel } from '../lib/pals';
+import { bondOf, spendTime, wallet, carePreview, homes, homeIds, ownsHome, useHome, coatIds, coats, garden, isPlant, ownsCoat, pals, selectPal, species, stageLabel } from '../lib/pals';
 import type { Coat, ShopItem } from '../types';
 import { Icon } from './Icons';
 import { palImage, PetArt } from './PetArt';
@@ -16,6 +16,8 @@ export function PetView() {
   const colour = preview ?? pet.coat ?? 'classic';
   const price = ownsCoat(profile, colour) ? 0 : coats[colour].price;
   const stars = availableStars(profile);
+  const ledger = wallet(profile,date);
+  const played = (pet.lastPlayDate ?? '') >= date;
   const home = profile.home ?? 'meadow';
   const goal = profile.goal;
   const plant = isPlant(active);
@@ -68,7 +70,12 @@ export function PetView() {
             <div className="bar-row"><Icon name="water" size={18}/><span>水分</span><div className="bar"><i style={{width: pet.water+'%'}}/></div><b>{pet.water}</b></div>
             <div className="bar-row"><Icon name="apple" size={18}/><span>{plant ? '养分' : '饱腹'}</span><div className="bar food"><i style={{width: pet.food+'%'}}/></div><b>{pet.food}</b></div>
             <div className="bar-row"><Icon name="star" size={18}/><span>心情</span><div className="bar mood"><i style={{width: pet.mood+'%'}}/></div><b>{pet.mood}</b></div>
+            <div className="bar-row"><Icon name="paw" size={18}/><span>亲密度</span><div className="bar mood"><i style={{width: bondOf(pet)+'%'}}/></div><b>{bondOf(pet)}</b></div>
           </div>
+          <button className="btn outline" disabled={played} onClick={() => {
+            updateProfile(p => spendTime(p,date));
+            setMessage(`和${pet.name}度过了一段快乐时光！`);
+          }}>{played ? '今天已陪伴' : (plant ? '说说话 · 免费' : '一起玩 · 免费')}</button>
           <p>已照顾 {pet.careCount} 次{next ? ` · 再照顾 ${next - pet.careCount} 次就能长大啦` : ' · 已成为森林的守护者'}</p>
           <h2>星星衣柜</h2>
           <div className="row gap">
@@ -93,6 +100,7 @@ export function PetView() {
           <h2><Icon name="star" /> {plant ? '花园小屋' : '星星商店'}</h2>
           <span className="metric"><Icon name="star" /> {stars} 颗可用星</span>
         </div>
+        <p className="small muted">今天已得 {ledger.earned} / {ledger.cap} 星 · 已花 {ledger.spent} 星。做小测可以攒星星，花掉星星不会重置每日上限。</p>
         <div className="shop-grid">
           {(plant ? garden : catalog.shop).map(item => {
             const effect = carePreview(profile, item, date);

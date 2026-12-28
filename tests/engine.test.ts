@@ -4,6 +4,7 @@ import { bilibiliEmbedUrl, parseVideoUrl } from '../src/lib/urlParser';
 import {
   availableStars,
   courseProgress,
+  growthStats,
   isUnlocked,
   nextEpisode,
   chooseDailyTasks,
@@ -71,14 +72,15 @@ describe('parseVideoUrl', () => {
 });
 
 describe('stars and anti-farming', () => {
-  it('awards 1 star for first watch and repeats give 0', () => {
+  it('records viewing once without a monetary reward', () => {
     let p = createProfile('测试', 'fox', D);
     const first = completeWatch(p, video, D);
-    expect(first.awardedStars).toBe(1);
-    expect(availableStars(first.profile)).toBe(1);
+    expect(first.awardedStars).toBe(0);
+    expect(availableStars(first.profile)).toBe(0);
     const second = completeWatch(first.profile, video, D);
     expect(second.awardedStars).toBe(0);
-    expect(availableStars(second.profile)).toBe(1);
+    expect(availableStars(second.profile)).toBe(0);
+    expect(second.profile.videos[video.id]?.times).toBe(1);
   });
 
   it('awards quiz bonus only on improvement, max 3 stars per video', () => {
@@ -92,7 +94,7 @@ describe('stars and anti-farming', () => {
     const allRight = quizVideo.quiz.map((q) => q.answerIndex);
     const r2 = settleQuiz(r1.profile, quizVideo, allRight, D)!;
     expect(r2.result.score).toBe(100);
-    expect(r2.result.awardedStars).toBe(2);
+    expect(r2.result.awardedStars).toBe(3);
     expect(availableStars(r2.profile)).toBe(3);
     expect(r2.profile.wrongQueue.length).toBe(0);
 
@@ -105,9 +107,9 @@ describe('stars and anti-farming', () => {
     let p = createProfile('测试', 'fox', D);
     p = { ...p, settings: { ...p.settings, dailyStarCap: 1 } };
     const w = completeWatch(p, quizVideo, D);
-    expect(w.awardedStars).toBe(1);
+    expect(w.awardedStars).toBe(0);
     const q = settleQuiz(w.profile, quizVideo, quizVideo.quiz.map((x) => x.answerIndex), D)!;
-    expect(q.result.awardedStars).toBe(0);
+    expect(q.result.awardedStars).toBe(1);
     expect(availableStars(q.profile)).toBe(1);
   });
 
@@ -130,7 +132,7 @@ describe('pet and growth', () => {
 
   it('spends stars on food and advances stage', () => {
     let p = createProfile('测试', 'fox', D);
-    p = completeWatch(p, video, D).profile;
+    p = settleQuiz(p,quizVideo,[0,1,1],D)!.profile;
     const water = defaultCatalog.shop.find((s) => s.id === 'water')!;
     const fed = feedPet(p, water, D);
     expect(fed.ok).toBe(true);
@@ -277,4 +279,24 @@ describe('绿色大森林', () => {
       expect(parseVideoUrl('https://www.bilibili.com/video/BV1VxSszKEVR/?p=' + page).ok).toBe(false);
     }
   });
+});
+
+it('separates quiz scores from viewing locks and rewards a due correction once a day', () => {
+  const initial = createProfile('A','fox',D);
+  const test = {...quizVideo,id:video.id};
+  const first = settleQuiz(initial,test,[0,0,1],D)!;
+  expect(first.result.awardedStars).toBe(2);
+  expect(first.profile.videos[video.id]!.times).toBe(0);
+  const stats = growthStats(first.profile, defaultCatalog, D);
+  expect(stats.watchedUnique).toBe(0);
+  expect(stats.categories.find(c=>c.id===video.categoryId)?.watched).toBe(0);
+  expect(isUnlocked(first.profile,defaultCatalog,nextEpisode(defaultCatalog,video)!)).toBe(false);
+  expect(chooseDailyTasks(first.profile,defaultCatalog,D).watch).toContain(video.id);
+  const wrong = settleQuiz(first.profile,quizVideo,[1,1,1],D)!;
+  const tomorrow='2026-12-27';
+  const fixed=settleQuiz(wrong.profile,test,[0,0,0],tomorrow)!;
+  expect(fixed.result.awardedStars).toBe(2);
+  expect(settleQuiz(fixed.profile,test,[0,0,0],tomorrow)!.result.awardedStars).toBe(0);
+  expect(settleQuiz(fixed.profile,quizVideo,[0,0,0],tomorrow)!.result.awardedStars).toBe(3);
+  expect(completeWatch(fixed.profile,video,tomorrow).profile.videos[video.id]!.times).toBe(1);
 });
