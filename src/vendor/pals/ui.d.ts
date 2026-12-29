@@ -1,4 +1,4 @@
-import type { Summary, PalProfile, Accessory } from './index';
+import type { Summary, PalProfile, Accessory, ShopItem } from './index';
 export declare function lumiPreview(pal?: Summary): boolean;
 export interface ActorHost {
     base: string;
@@ -17,9 +17,12 @@ export interface PalEffects {
     }): void;
 }
 export declare const createPalEffects: (host: ActorHost) => PalEffects;
+export declare const playCompanionCue: (name: string, mixer?: AudioContext) => void;
 export declare const companionCues: Readonly<Record<string, unknown>>;
 export interface DockHost extends ActorHost {
     storageKey: string;
+    foods?: ShopItem[];
+    tools?(body: HTMLElement, sheet: HTMLDialogElement): void;
     careProfile(day: string): PalProfile | undefined;
     care(id: string, action: string | {
         ids: Accessory[];

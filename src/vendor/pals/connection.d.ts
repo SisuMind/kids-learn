@@ -5,6 +5,7 @@ export declare const REMEMBER = "sisumind:fi:connection:v1";
 interface Care {
     pet: Pick<PetState, 'outfit' | 'food' | 'water' | 'mood' | 'careCount' | 'bond' | 'lastPlayDate' | 'lastDecayDate'>;
     purchases: PurchaseRecord[];
+    receipts?: Record<string, number>;
 }
 interface Adoption {
     care?: Care;
@@ -18,7 +19,24 @@ export declare function localAdoption(): Adoption | undefined;
 export declare function offeredPal(): Adoption | undefined;
 export declare function acceptOffer<T extends PalProfile>(fresh: T, id: string, today: string): T | undefined;
 export declare function reconcileConnections(shared: PalProfile[]): void;
-export declare function createConnection(): {
+interface LearningWallet {
+    prices: Record<string, number>;
+    available(receipts: Record<string, number>): number;
+    ready(): boolean;
+    settled(receipts: Record<string, number>): void;
+}
+export declare function createConnection(wallet?: LearningWallet): {
+    foods: {
+        price: number;
+        id: string;
+        name: string;
+        water: number;
+        food: number;
+        mood: number;
+        description: string;
+        icon: "water" | "milk" | "apple" | "sandwich" | "fish" | "cake" | "star";
+    }[];
+    changeSpecies: (id: string, kind: Species) => boolean;
     companions: () => Summary[];
     current: () => Summary | undefined;
     choose: (id: string, persist?: boolean) => boolean;
